@@ -77,29 +77,40 @@ cloudflare.config.ts
 ## 8.4 主なポート
 ```ts
 interface Microphone {
-  open(): Promise<{ stream: CaptureStream; settings: MicSettings; sampleRate: number }>;  // 拒否時は MicPermissionDenied
+  open(): Promise<{ stream: CaptureStream; settings: MicSettings }>;  // 拒否時は MicPermissionDenied
   close(): Promise<void>;
 }
-interface CaptureStream {          // 4096点のチャンクを順に配る
-  onChunk(cb: (c: { seq: number; samples: Float32Array; peak: number; rms: number }) => void): Unsubscribe;
-  onDropout(cb: (lostFrames: number) => void): Unsubscribe;
+interface CaptureStream {          // ワークレットが4096点ごとにチャンクを配る
+  readonly sampleRate: number;
+  onChunk(cb: (c: { seq: number; frame: number; samples: Float32Array }) => void): Unsubscribe;
+  currentFrame(): number;          // チャンクの frame と同じ時間軸（開始・停止の位置を決める）
+  flush(): void;                   // 停止時、4096点たまる前でも残りを送らせる
 }
-interface RealtimeAnalyzer {       // Worker：チューナーと倍音
+interface RealtimeAnalyzer {       // Worker：チューナーと倍音（M1b）
   setReferencePitch(hz: number): void;
   onTuner(cb: (t: TunerReading | null) => void): Unsubscribe;
   onHarmonics(cb: (h: number[] | null) => void): Unsubscribe;
 }
-interface Analyzer {                                   // Worker
-  analyze(input: AnalyzeInput, params: AnalysisParams, seg: SegmentationParams,
-          opts?: { signal?: AbortSignal }): Promise<AnalysisResult>;
+interface Analyzer {                                   // Worker（RV）。区切りと解析を Worker でまとめて行う
+  analyze(req: AnalyzeRequest, params: { analysis: AnalysisParams; segmentation: SegmentationParams },
+          opts?: { signal?: CancelSignal }): Promise<AnalysisResult>;
 }
+// CancelSignal：AbortSignal をそのまま渡せる最小の形（application 層は DOM の型を使わない）
 interface RecordingRepository { save(r, audio, analysis): Promise<void>; list(q): ...; get(id): ...; delete(id): ... }
-interface FileExporter { download(name: string, bytes: Uint8Array, mime: string): Promise<void> }
-interface AudioPlayer { play(pcm: Float32Array, sampleRate: number, opts?): Promise<void>; stop(): void }
+interface AudioFileExporter { exportWav(fileName: string, samples: Float32Array, sampleRate: number): Promise<void> }
+interface AudioPlayer { play(samples: Float32Array, sampleRate: number, range?: { start: number; end: number }): Promise<void>; stop(): void }
 interface Clock { now(): Date }
+interface Timer { delay(ms: number): Promise<void> }   // application から setTimeout を直接使わないため
 interface IdGenerator { newId(): string }
 ```
-ユースケースのテストでは、すべて偽物の実装（`tests/fakes/`）に差し替える。
+- 音量・音割れの計算と途切れの検出は domain（`audio/level.ts`、`audio/captureBuffer.ts`）。チャンクに音量を持たせず、受け取った側で計算する
+- WAVの作成（`infrastructure/export/wav.ts`）は `AudioFileExporter` の実装の中で行う。E2E用の音源もこのエンコーダで作る
+- 収録の制御（開始・停止・上限・音量の通知）は application の `Recorder`（`usecases/recorder.ts`）
+- リアルタイム解析：ワークレットのチャンクはメインスレッドを経由して Worker（`realtime.worker.ts`）に複製して送る（MessagePort の直結は、必要になったら行う）。Worker は全チャンクをリングバッファに入れ、計算は最新のチャンクだけ行う。基音は Hz で返し、基準ピッチに対する音名とセントは画面側で求める（設定を変えても Worker に知らせなくてよい）
+- 吹き終えた後の解析は別の Worker（`analysis.worker.ts`）。リアルタイムの表示を止めないため。最大4つの Worker を並べ（`WorkerAnalyzer`、録音のキーで振り分け）、検証ラボの再計算は `runConcurrently` で並行して流す。Worker はピッチ列を録音のキーとピッチのパラメータごとに覚えておき（最大200件）、ピッチに関係しないパラメータだけ変えた再計算を速くする
+- 収録中のテイクの数え上げは `Recorder` が `Segmenter`（domain）で行い、目標の回数で自動停止する。背景音は録音開始直前1秒のフレームのレベル（`preRollFrameDb`）から求め、保存して区切り直しにも使う
+
+ユースケースのテストでは、すべて偽物の実装（`src/application/testing/fakes.ts`）に差し替える。
 
 ## 8.5 モジュラーモノリスへの移行
 最初は1モジュール。次のどれかに当てはまったら `recording`／`analysis`／`library` に分け、各モジュール内に4層を置く。

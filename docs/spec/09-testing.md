@@ -43,18 +43,19 @@
   - 音源の先頭に2秒の無音を置く。ループさせたくない音源は `%noloop` を付ける（M0で動作を確認済み）
   - 疑似マイクは48 kHzのWAVでも44.1 kHz・2チャンネルとして届く（[../notes/fake-mic.md](../notes/fake-mic.md)）。E2Eでは48 kHz前提の値を固定しない
 - マイク許可は `context.grantPermissions(['microphone'])`
-- 対象は `npm run build && npm run preview` で起動した本番ビルド
+- 対象は本番ビルド（`npm run build` の後、`npm run e2e:prebuilt` がビルドし直さずに配信する）
+- WAVの基音はテスト側の推定（`tests/support/pitch.ts`、正規化自己相関＋放物線補間）で確かめる。アプリのYIN（M1b）とは独立させる
 - 自動補正がオフにならない状態（E-04）とマイク拒否（E-03）は、`page.addInitScript` で `MediaStreamTrack.prototype.getSettings` や `getUserMedia` を差し替えて再現する（アプリ側にテスト用の分岐を入れない）
 - 保存済みデータが前提のシナリオ（E-07、E-12、E-13、E-21、E-22）は、テスト側のシード関数で IndexedDB に録音と音声を直接書く（解析結果は書かず、アプリに計算させる）【提案 D10】
 - 再読み込みの確認は同じ context で `page.reload()`
 
-### 合成音源（`scripts/gen-fixtures.ts`、48 kHz・モノラル・16bit）
+### 合成音源（`scripts/fixtures/generate.ts`、48 kHz・モノラル・16bit。`npm run fixtures`）
 特記なしは実音B♭3（A=442、約234.2 Hz）、倍音 `a_n = −6·(n−1) dB`、ノイズ −50 dB。
 
 | ファイル | 内容 | 使うシナリオ |
 |---|---|---|
 | `tone-10s.wav` | 無音2秒＋持続音10秒 | E-01 |
-| `clip.wav` | 振幅1.0で飽和させた持続音 | E-02 |
+| `clip.wav` | 無音2秒＋振幅を2倍にして±1で切った（飽和させた）持続音10秒 | E-02 |
 | `three-takes.wav` | 無音2秒＋（音5秒＋無音1.5秒）×3 | E-05、E-08、E-10、E-14 |
 | `three-takes-wrong.wav` | 同上、実音B3（+100セント） | E-06 |
 | `three-takes-tremolo.wav` | 同上、音量を±3 dB・5 Hzで揺らす | E-11 |
@@ -62,7 +63,7 @@
 | `sharp20.wav` | 無音2秒＋B♭3より+20セントの持続音10秒 | E-15、E-16 |
 | `harmonics-known.wav` | 既知の倍音比の音5秒＋無音3秒 | E-19、E-20 |
 | `bright.wav`／`dark.wav` | 倍音の傾き −3 dB/次 と −9 dB/次 | E-07（シード用） |
-| `lab-*.wav` | 条件A・B・対照×2日。Aと対照は同じ倍音比、Bだけ傾きを変え、テイクごとに小さな乱れを加える（乱数の種は固定） | E-21、E-22（シード用） |
+| （ファイルなし）`tests/support/labSeed.ts` | 条件A・B・対照×2日。Aと対照は同じ倍音比、Bだけ傾きを変え、テイクごとに小さな乱れを加える（乱数の種は固定）。テスト実行時に合成して IndexedDB に書く | E-21、E-22（シード用） |
 
 ### シナリオ
 | 番号 | シナリオ | 確認すること | 要件 | 区分 |
