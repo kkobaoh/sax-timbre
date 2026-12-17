@@ -35,8 +35,15 @@ npm run check      # lint → 層の依存・型検査・ビルド → 単体 �
 マイクはHTTPSか `localhost` でしか使えない。実機ではデプロイした公開URLで確かめる。
 
 ## デプロイ
-Cloudflare の Workers Builds が GitHub のリポジトリと連携し、push されたコミットを Cloudflare 上でビルドしてデプロイする（APIトークン不要）。ビルドとデプロイのコマンドは Cloudflare のダッシュボードで設定する。
+GitHub Actions（`.github/workflows/ci.yml`）が、テストで確かめたファイルをそのまま Cloudflare に送る。Cloudflare 側でビルドし直さない。
 
-- 本番になるのは Cloudflare で本番ブランチに指定したブランチ（`main` にする）。それ以外のブランチはプレビュー用URLになり、スマホでの確認に使える
-- GitHub Actions の CI はテストだけを行う。Cloudflare は CI の結果を待たないので、`main` はブランチ保護で「CIが緑のプルリクエストからだけ入れる」設定にする
-- テストしたファイルそのものではなく、同じコミットを Cloudflare がビルドし直したものが公開される。依存のバージョンは固定（`package-lock.json`）してある
+1. `test` ジョブ：lint・型検査・ビルド・単体テスト・E2E。E2E はビルドし直さず、直前のビルド成果物（`.cloudflare/output`）を配信して確かめる。前後でハッシュが変わらないことも確かめ、成果物を保存する
+2. `deploy` ジョブ（`main` への push のときだけ）：保存した成果物を受け取り、ハッシュがテスト時と同じか確かめてから `cf deploy --prebuilt` で送る
+
+### 最初の設定（PCで一度だけ）
+- Cloudflare：Workers & Pages → `sax-timbre` → 設定 → ビルド で、Git リポジトリとの連携を外す（Workers Builds を止める。止めないと Cloudflare 側でもビルド・デプロイされる）
+- Cloudflare：My Profile → API Tokens で「Edit Cloudflare Workers」のテンプレートからトークンを作る（対象のアカウントだけに絞る）
+- GitHub：Settings → Environments で `production` を作り、シークレット `CLOUDFLARE_API_TOKEN`（上のトークン）と `CLOUDFLARE_ACCOUNT_ID`（ダッシュボードの右側に出るアカウントID）を登録する
+- GitHub：`main` のブランチ保護で、CI（lint・型検査・単体・ビルド・E2E）が緑のプルリクエストだけを受け付ける
+
+手元からは `npm run deploy`（ビルドして `cf deploy --prebuilt`）でも出せる。

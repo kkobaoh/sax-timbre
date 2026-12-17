@@ -10,3 +10,4 @@ tests/fixtures/*.wav
 .env*
 !.env.example
 .cloudflare/
+build-sha256.txt
