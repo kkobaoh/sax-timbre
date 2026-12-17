@@ -112,8 +112,8 @@ interface IdGenerator { newId(): string }
 
 ## 8.6 配信
 - `cloudflare.config.ts`：静的アセットのみ。`assets.notFoundHandling = "single-page-application"`（Viteプラグインv2は `wrangler.jsonc` を読まないため、Cloudflare公式の移行コマンドで置き換えた）
-- デプロイは `npm run deploy`（ビルド後に `cf deploy --prebuilt`）。CIではビルドし直さず、テストのジョブでE2Eに使ったビルド成果物を受け渡し、ハッシュ一致を確かめてから `npm run deploy:prebuilt` で送る（テストしたファイル＝本番のファイル）。`CLOUDFLARE_API_TOKEN` と `CLOUDFLARE_ACCOUNT_ID` を使う
+- デプロイは Cloudflare の Workers Builds（GitHubと連携し、Cloudflare 上でビルドしてデプロイ。APIトークン不要）。本番ブランチは `main`、それ以外のブランチはプレビュー用URL。テストしたファイルそのものではなく同じコミットのビルドし直しが公開される（依存は固定）。手元からは `npm run deploy`（`cf deploy --prebuilt`）でも出せる
 - ヘッダ（`public/_headers`）：`Content-Security-Policy: default-src 'self'; connect-src 'self'; media-src 'self' blob:; worker-src 'self' blob:`、`Permissions-Policy: microphone=(self)`
 - HTTPS 必須（マイク）。公開前の実機確認はUSB接続のポート転送で `localhost` として開く（[10-plan.md](10-plan.md) §10.4）
-- デプロイ前に本番ビルドで全E2Eを実行（CIで強制）
+- 本番に出る前に全E2Eが通っていること：CIで本番ビルドに対して実行し、`main` はブランチ保護でCIが緑のプルリクエストだけを受け付ける（Workers Builds は CI を待たないため）
 - アクセス制限（Cloudflare Access）は未決事項

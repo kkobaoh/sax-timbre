@@ -25,7 +25,7 @@ npm run check      # lint → 層の依存・型検査・ビルド → 単体 �
 | `npm run typecheck` | 層ごとの tsconfig で型検査（domain・application はDOMの型なし） |
 | `npm run build` | 上の2つが通ったときだけビルド |
 | `npm run fixtures` | E2E用の合成WAVを `tests/fixtures/` に生成 |
-| `npm run deploy` | ビルドして Cloudflare にデプロイ（`cf deploy --prebuilt`） |
+| `npm run deploy` | 手元からビルドして Cloudflare にデプロイ（`cf deploy --prebuilt`。普段は使わない。要ログイン） |
 
 ## 層の構成
 `src/` は内側から `domain` → `application` → `infrastructure`・`presentation`。組み立ては `src/composition/root.ts` だけで行う。
@@ -35,6 +35,8 @@ npm run check      # lint → 層の依存・型検査・ビルド → 単体 �
 マイクはHTTPSか `localhost` でしか使えない。実機ではデプロイした公開URLで確かめる。
 
 ## デプロイ
-`main` への push で CI が全テストを通したあと、自動でデプロイする。デプロイのジョブはビルドし直さず、テストのジョブでE2Eに使ったビルド成果物（`.cloudflare/output`）を受け取り、ハッシュが一致することを確かめてから `cf deploy --prebuilt` で送る。リポジトリの Secrets に次の2つが必要：
-- `CLOUDFLARE_API_TOKEN`：Workers のスクリプトを編集できる権限のAPIトークン
-- `CLOUDFLARE_ACCOUNT_ID`：CloudflareのアカウントID
+Cloudflare の Workers Builds が GitHub のリポジトリと連携し、push されたコミットを Cloudflare 上でビルドしてデプロイする（APIトークン不要）。ビルドとデプロイのコマンドは Cloudflare のダッシュボードで設定する。
+
+- 本番になるのは Cloudflare で本番ブランチに指定したブランチ（`main` にする）。それ以外のブランチはプレビュー用URLになり、スマホでの確認に使える
+- GitHub Actions の CI はテストだけを行う。Cloudflare は CI の結果を待たないので、`main` はブランチ保護で「CIが緑のプルリクエストからだけ入れる」設定にする
+- テストしたファイルそのものではなく、同じコミットを Cloudflare がビルドし直したものが公開される。依存のバージョンは固定（`package-lock.json`）してある

@@ -4,7 +4,7 @@
 | # | 名前 | 内容 | 完了条件 |
 |---|---|---|---|
 | M0 | 土台 | Vite+React+TS、層ごとの tsconfig・dependency-cruiser・ESLint、Vitest、Playwright（疑似マイクで音が届く最小E2E）、CI、Cloudflareの配信設定、manifest | 本番ビルドが `localhost` で動き全テストが通る。CIが緑。`cf deploy --dry-run` でデプロイの準備を確認。疑似マイクの挙動（ループ、サンプルレート、getSettingsの値）を記録（2026-12-17 完了） |
-| P1 | 公開の準備 | CloudflareのAPIトークンとアカウントIDをSecretsに登録、mainのブランチ保護（CI必須）、未決事項U2（アクセス制限）の判断 | mainへのpushでデプロイされ、スマホで公開URLを開ける。RVの検証を始める前までに済ませる |
+| P1 | 公開の準備 | Cloudflare の Workers Builds をリポジトリと連携（2026-12-17 済み、デプロイ成功）、本番ブランチを `main` に、mainのブランチ保護（CI必須）、未決事項U2（アクセス制限）の判断 | mainへのマージでデプロイされ、スマホで公開URLを開ける。RVの検証を始める前までに済ませる |
 | S1 | 実機マイク試作（捨てる） | Android実機で getSettings の値、48 kHzか、音割れの出方を確認。公開URLがなければUSB接続のポート転送（§10.4）で行う | 結果を `docs/notes/spike-mic.md` に記録 |
 | M1 | R1 | F-01〜F-04、E-01〜E-04 | R1の合格条件 |
 | M1b | R1b（M1と並行可） | F-21、F-22、F-23、F-25、E-15〜E-17、E-19 | R1bの合格条件 |
@@ -84,5 +84,5 @@
 | 方法 | 手順 | 使う時期 |
 |---|---|---|
 | USB接続＋ポート転送 | スマホをUSBでPCにつなぎ、PCのChromeの `chrome://inspect` でポート転送（4173 → localhost:4173）を設定。PCで `npm run build && npm run preview`、スマホで `http://localhost:4173` を開く | S1、R1・R1bの実機確認（公開前でもできる） |
-| 公開URL | mainへのpushでCloudflareにデプロイされたURLを開き、ホーム画面に追加する | P1の後。RVの検証やR2など、PCなしで毎日使う段階 |
+| 公開URL | mainへのマージでCloudflareにデプロイされたURL（ブランチごとのプレビュー用URLも使える）を開き、ホーム画面に追加する | P1の後。RVの検証やR2など、PCなしで毎日使う段階 |
 
