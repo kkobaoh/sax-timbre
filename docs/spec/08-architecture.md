@@ -105,6 +105,8 @@ interface IdGenerator { newId(): string }
 - 音量・音割れの計算と途切れの検出は domain（`audio/level.ts`、`audio/captureBuffer.ts`）。チャンクに音量を持たせず、受け取った側で計算する
 - WAVの作成（`infrastructure/export/wav.ts`）は `AudioFileExporter` の実装の中で行う。E2E用の音源もこのエンコーダで作る
 - 収録の制御（開始・停止・上限・音量の通知）は application の `Recorder`（`usecases/recorder.ts`）
+- リアルタイム解析：ワークレットのチャンクはメインスレッドを経由して Worker（`realtime.worker.ts`）に複製して送る（MessagePort の直結は、必要になったら行う）。Worker は全チャンクをリングバッファに入れ、計算は最新のチャンクだけ行う。基音は Hz で返し、基準ピッチに対する音名とセントは画面側で求める（設定を変えても Worker に知らせなくてよい）
+- 吹き終えた後の解析は別の Worker（`analysis.worker.ts`）。リアルタイムの表示を止めないため
 
 ユースケースのテストでは、すべて偽物の実装（`src/application/testing/fakes.ts`）に差し替える。
 

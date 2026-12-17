@@ -1,5 +1,9 @@
 import { useState } from 'react';
+import type { TuningResult } from '../../application/usecases/tuningResult.ts';
 import type { CapturedRecording } from '../../domain/model/capture.ts';
+import { practiceNoteLabel } from '../../domain/music/noteName.ts';
+import { PitchChart } from '../components/PitchChart.tsx';
+import { formatCents } from '../viewmodels/tuner.ts';
 import { LevelChart } from '../components/LevelChart.tsx';
 import { micStatusView } from '../viewmodels/micStatus.ts';
 import { formatSeconds } from '../viewmodels/format.ts';
@@ -8,6 +12,7 @@ import panel from '../components/Panel.module.css';
 
 type Props = {
   recording: CapturedRecording;
+  tuning: TuningResult | 'pending' | 'failed';
   onPlay: () => Promise<void>;
   onStopPlayback: () => void;
   onExport: () => Promise<string>;
@@ -15,7 +20,7 @@ type Props = {
 };
 
 /** R1版の結果画面（03-screens.md §3.2） */
-export function ResultView({ recording: r, onPlay, onStopPlayback, onExport, onRetake }: Props) {
+export function ResultView({ recording: r, tuning, onPlay, onStopPlayback, onExport, onRetake }: Props) {
   const [playing, setPlaying] = useState(false);
   const [exported, setExported] = useState<string | null>(null);
   const duration = r.samples.length / r.sampleRate;
@@ -42,6 +47,33 @@ export function ResultView({ recording: r, onPlay, onStopPlayback, onExport, onR
         {r.clipped && <p role="alert" className={panel.warn}>音割れがありました。少し離すか弱く吹いて録り直してください。</p>}
         {r.dropouts > 0 && <p role="alert" className={panel.warn}>録音が{r.dropouts}回途切れました。録り直してください。</p>}
         {mic.warning && <p role="alert" className={panel.warn}>{mic.warning}</p>}
+
+        <section className={panel.panel} aria-labelledby="result-tuning">
+          <h2 id="result-tuning" className={panel.title}>高さのずれと揺れ</h2>
+          {tuning === 'pending' && <p className={panel.note}>計算しています…</p>}
+          {tuning === 'failed' && <p role="alert" className={panel.warn}>高さを計算できませんでした。</p>}
+          {typeof tuning === 'object' && (
+            <>
+              <p className={panel.sub}>{practiceNoteLabel(tuning.note)}・A={tuning.referencePitchHz} Hz に対して</p>
+              {tuning.validFrames === 0 ? (
+                <p className={panel.note}>音の高さを確定できる区間がありませんでした。</p>
+              ) : (
+                <div className={panel.summaryGrid}>
+                  <div aria-label="ずれ（平均）">
+                    <div className={panel.note}>ずれ（平均）</div>
+                    <div className={panel.big}>{formatCents(tuning.offsetCents!, 1)}</div>
+                  </div>
+                  <div aria-label="ピッチの揺れ">
+                    <div className={panel.note}>ピッチの揺れ</div>
+                    <div className={panel.big}>{tuning.sdCents === null ? '—' : `${tuning.sdCents.toFixed(1)} セント`}</div>
+                  </div>
+                </div>
+              )}
+              <PitchChart cents={tuning.centsTrack} hopSeconds={tuning.hopSeconds} />
+              <p className={panel.note}>音が出ている区間（高さを確定できた区間）だけで計算しています。</p>
+            </>
+          )}
+        </section>
 
         <section className={panel.panel} aria-labelledby="result-level">
           <h2 id="result-level" className={panel.title}>音量の時間変化</h2>

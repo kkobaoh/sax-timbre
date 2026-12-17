@@ -10,3 +10,4 @@
   font-size: 14px; color: #374151;
 }
 .nav button[aria-current='page'] { color: var(--mine); font-weight: 700; border-top-color: var(--mine); }
+.loading { padding: 24px; color: var(--ink-sub); }

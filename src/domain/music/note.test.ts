@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { labelForConcert, practiceNoteLabel } from './noteName.ts';
 import { centsBetween, concertMidi, targetHz, WRITTEN_NOTES } from './note.ts';
 
 describe('アルトサックスの音（記譜）から実音の高さを求める', () => {
@@ -31,5 +32,16 @@ describe('セント', () => {
 
   it('A=442 は A=440 より約7.85セント高い（E-16の前提）', () => {
     expect(centsBetween(442, 440)).toBeCloseTo(7.85, 2);
+  });
+});
+
+describe('音名の表記', () => {
+  it('実音 B♭3 は記譜 ソ（G4）', () => {
+    expect(labelForConcert(58)).toEqual({ solfege: 'ソ', written: 'G4', concert: 'B♭3' });
+  });
+  it('練習する音の表記', () => {
+    expect(practiceNoteLabel('G4')).toBe('真ん中のソ（G4／実音 B♭3）');
+    expect(practiceNoteLabel('D4')).toBe('低いレ（D4／実音 F3）');
+    expect(practiceNoteLabel('A5')).toBe('高いラ（A5／実音 C5）');
   });
 });
