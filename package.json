@@ -16,9 +16,11 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "fixtures": "node scripts/fixtures/generate.ts",
-    "e2e": "npm run fixtures && playwright test --trace off",
-    "check": "npm run lint && npm run build && npm test && npm run e2e",
-    "deploy": "npm run build && cf deploy --prebuilt"
+    "e2e": "vite build && npm run e2e:prebuilt",
+    "check": "npm run lint && npm run build && npm test && npm run e2e:prebuilt",
+    "deploy": "npm run build && npm run deploy:prebuilt",
+    "e2e:prebuilt": "npm run fixtures && playwright test --trace off",
+    "deploy:prebuilt": "cf deploy --prebuilt"
   },
   "dependencies": {
     "react": "19.3.1",

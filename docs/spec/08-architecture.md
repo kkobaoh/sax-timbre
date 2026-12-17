@@ -112,7 +112,7 @@ interface IdGenerator { newId(): string }
 
 ## 8.6 配信
 - `cloudflare.config.ts`：静的アセットのみ。`assets.notFoundHandling = "single-page-application"`（Viteプラグインv2は `wrangler.jsonc` を読まないため、Cloudflare公式の移行コマンドで置き換えた）
-- デプロイは `npm run deploy`（ビルド後に `cf deploy --prebuilt`）。CIでは `CLOUDFLARE_API_TOKEN` と `CLOUDFLARE_ACCOUNT_ID` を使う
+- デプロイは `npm run deploy`（ビルド後に `cf deploy --prebuilt`）。CIではビルドし直さず、テストのジョブでE2Eに使ったビルド成果物を受け渡し、ハッシュ一致を確かめてから `npm run deploy:prebuilt` で送る（テストしたファイル＝本番のファイル）。`CLOUDFLARE_API_TOKEN` と `CLOUDFLARE_ACCOUNT_ID` を使う
 - ヘッダ（`public/_headers`）：`Content-Security-Policy: default-src 'self'; connect-src 'self'; media-src 'self' blob:; worker-src 'self' blob:`、`Permissions-Policy: microphone=(self)`
 - HTTPS 必須（マイク）。公開前の実機確認はUSB接続のポート転送で `localhost` として開く（[10-plan.md](10-plan.md) §10.4）
 - デプロイ前に本番ビルドで全E2Eを実行（CIで強制）

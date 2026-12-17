@@ -16,9 +16,10 @@ export default defineConfig({
     trace: 'off',
   },
   projects: [{ name: 'android-chromium', use: { ...devices['Pixel 7'] } }],
-  // 本番用にビルドしたものを、Cloudflareと同じ実行環境（workerd）で配信して確かめる
+  // ビルド済みの本番用ファイル（.cloudflare/output）を、Cloudflareと同じ実行環境（workerd）で配信して確かめる。
+  // ここではビルドしない：CIでは、E2Eで確かめたファイルをそのままデプロイするため
   webServer: {
-    command: `npx vite build && npx vite preview --port ${PORT} --strictPort`,
+    command: `npx vite preview --port ${PORT} --strictPort`,
     url: `http://localhost:${PORT}`,
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,

@@ -35,6 +35,6 @@ npm run check      # lint → 層の依存・型検査・ビルド → 単体 �
 マイクはHTTPSか `localhost` でしか使えない。実機ではデプロイした公開URLで確かめる。
 
 ## デプロイ
-`main` への push で CI が全テストを通したあと、自動でデプロイする。リポジトリの Secrets に次の2つが必要：
+`main` への push で CI が全テストを通したあと、自動でデプロイする。デプロイのジョブはビルドし直さず、テストのジョブでE2Eに使ったビルド成果物（`.cloudflare/output`）を受け取り、ハッシュが一致することを確かめてから `cf deploy --prebuilt` で送る。リポジトリの Secrets に次の2つが必要：
 - `CLOUDFLARE_API_TOKEN`：Workers のスクリプトを編集できる権限のAPIトークン
 - `CLOUDFLARE_ACCOUNT_ID`：CloudflareのアカウントID
