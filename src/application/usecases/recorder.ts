@@ -1,6 +1,8 @@
 import { CaptureBuffer, type FrameChunk } from '../../domain/audio/captureBuffer.ts';
 import { measureLevel, type Level } from '../../domain/audio/level.ts';
 import { MAX_CAPTURE_SECONDS, type CapturedRecording } from '../../domain/model/capture.ts';
+import type { SegmentationParams } from '../../domain/model/params.ts';
+import { clampBackground, frameLevels, percentile, Segmenter, type Take } from '../../domain/segmentation/segmenter.ts';
 import type { MicSettings } from '../../domain/model/mic.ts';
 import type { Clock } from '../ports/Clock.ts';
 import type { CaptureStream, Unsubscribe } from '../ports/Microphone.ts';
@@ -16,6 +18,18 @@ export type RecorderOptions = {
   clipHoldSeconds?: number;
   /** 停止後、残りの音声が届くのを待つ上限 */
   stopTimeoutMs?: number;
+  /** 収録中にテイクを数え、目標数で自動停止する（RV）。null なら手動停止のみ（R1） */
+  segmentation?: SegmentationParams | null;
+};
+
+/** 収録中のテイクの数え上げ（画面表示用） */
+export type TakeProgress = {
+  counted: Take[];
+  /** 吹いている最中のテイクの始まり（サンプル位置）と経過秒 */
+  current: { start: number; seconds: number } | null;
+  /** 直前に「短すぎて数えなかった」テイク */
+  lastTooShort: Take | null;
+  target: number;
 };
 
 type Capture = {
@@ -25,6 +39,9 @@ type Capture = {
   buffer: CaptureBuffer;
   clipped: boolean;
   levelTrack: { t: number; rmsDb: number }[];
+  preRollFrameDb: number[];
+  segmenter: Segmenter | null;
+  lastTooShort: Take | null;
 };
 
 /**
@@ -42,6 +59,10 @@ export class Recorder {
   private lastClipEnd: number | null = null;
   private capture: Capture | null = null;
   private waitingForFrame: { frame: number; resolve: () => void } | null = null;
+  private readonly takeListeners = new Set<(p: TakeProgress) => void>();
+  private readonly segmentation: SegmentationParams | null;
+  /** 直近1秒のフレームのレベル（録音開始直前の背景音に使う） */
+  private recentFrameDb: number[] = [];
 
   constructor(
     private readonly deps: { stream: CaptureStream; settings: MicSettings; clock: Clock; timer: Timer },
@@ -50,6 +71,7 @@ export class Recorder {
     this.maxSeconds = opts.maxSeconds ?? MAX_CAPTURE_SECONDS;
     this.clipHoldFrames = Math.round((opts.clipHoldSeconds ?? 1.5) * deps.stream.sampleRate);
     this.stopTimeoutMs = opts.stopTimeoutMs ?? 1000;
+    this.segmentation = opts.segmentation ?? null;
     this.unsubscribe = deps.stream.onChunk((c) => this.handleChunk(c));
   }
 
@@ -82,9 +104,27 @@ export class Recorder {
     return () => this.autoStopListeners.delete(cb);
   }
 
+  /** 収録中のテイクの数え上げ（segmentation を指定したときだけ） */
+  onTakes(cb: (p: TakeProgress) => void): Unsubscribe {
+    this.takeListeners.add(cb);
+    return () => this.takeListeners.delete(cb);
+  }
+
   start(): void {
     if (this.capture) throw new Error('すでに収録中です');
+    const preRoll = [...this.recentFrameDb];
+    let segmenter: Segmenter | null = null;
+    if (this.segmentation) {
+      const p = this.segmentation;
+      // 収録中は全体のパーセンタイルが取れないので、直前の中央値（それもなければ −60 dBFS）を使う。
+      // 保存後の解析では、指定の求め方で区切り直す
+      const bg = clampBackground(preRoll.length ? percentile(preRoll, 50) : -60, p);
+      segmenter = new Segmenter(this.sampleRate, p, bg);
+    }
     this.capture = {
+      preRollFrameDb: preRoll,
+      segmenter,
+      lastTooShort: null,
       startFrame: this.deps.stream.currentFrame(),
       maxFrames: Math.round(this.maxSeconds * this.sampleRate),
       startedAt: this.deps.clock.now(),
@@ -124,6 +164,7 @@ export class Recorder {
     this.levelListeners.clear();
     this.progressListeners.clear();
     this.autoStopListeners.clear();
+    this.takeListeners.clear();
   }
 
   private handleChunk(chunk: FrameChunk): void {
@@ -134,7 +175,13 @@ export class Recorder {
     for (const cb of this.levelListeners) cb({ ...level, clipping });
 
     const cap = this.capture;
-    if (!cap) return;
+    if (!cap) {
+      if (this.segmentation) {
+        const fps = Math.round(1 / this.segmentation.frameSec);
+        this.recentFrameDb = [...this.recentFrameDb, ...frameLevels(chunk.samples, this.sampleRate, this.segmentation.frameSec)].slice(-fps);
+      }
+      return;
+    }
     const limit = cap.startFrame + cap.maxFrames;
     if (chunkEnd <= cap.startFrame) return;
 
@@ -149,6 +196,29 @@ export class Recorder {
 
     const captured = Math.min(chunkEnd, limit) - cap.startFrame;
     for (const cb of this.progressListeners) cb(captured / this.sampleRate);
+
+    let targetReachedAt: number | null = null;
+    if (cap.segmenter && from < to) {
+      const seg = cap.segmenter;
+      for (const e of seg.push(chunk.samples.subarray(from - chunk.frame, to - chunk.frame))) {
+        if (e.type === 'take-ended') cap.lastTooShort = e.counted ? null : e.take;
+        if (e.type === 'take-started') cap.lastTooShort = null;
+      }
+      const target = this.segmentation!.targetTakes;
+      const progress: TakeProgress = {
+        counted: [...seg.takes],
+        current: seg.currentTakeStart === null ? null : { start: seg.currentTakeStart, seconds: (captured - seg.currentTakeStart) / this.sampleRate },
+        lastTooShort: cap.lastTooShort,
+        target,
+      };
+      for (const cb of this.takeListeners) cb(progress);
+      if (seg.takes.length >= target && !this.waitingForFrame) targetReachedAt = cap.startFrame + captured;
+    }
+    if (targetReachedAt !== null) {
+      const rec = this.finish(cap, targetReachedAt, false);
+      for (const cb of this.autoStopListeners) cb(rec);
+      return;
+    }
 
     if (this.waitingForFrame && chunkEnd >= this.waitingForFrame.frame) this.waitingForFrame.resolve();
     if (chunkEnd >= limit && !this.waitingForFrame) {
@@ -169,6 +239,9 @@ export class Recorder {
       dropouts: cap.buffer.dropouts.filter((d) => d.atFrame < end).length,
       reachedLimit,
       levelTrack: cap.levelTrack.filter((p) => p.t < (end - cap.startFrame) / this.sampleRate),
+      preRollFrameDb: cap.preRollFrameDb,
+      takes: cap.segmenter ? cap.segmenter.takes.filter((t) => t.end <= end - cap.startFrame) : [],
+      reachedTargetTakes: cap.segmenter !== null && cap.segmenter.takes.length >= this.segmentation!.targetTakes,
     };
   }
 }

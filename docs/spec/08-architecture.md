@@ -91,13 +91,14 @@ interface RealtimeAnalyzer {       // Worker：チューナーと倍音（M1b）
   onTuner(cb: (t: TunerReading | null) => void): Unsubscribe;
   onHarmonics(cb: (h: number[] | null) => void): Unsubscribe;
 }
-interface Analyzer {                                   // Worker（RV）
-  analyze(input: AnalyzeInput, params: AnalysisParams, seg: SegmentationParams,
-          opts?: { signal?: AbortSignal }): Promise<AnalysisResult>;
+interface Analyzer {                                   // Worker（RV）。区切りと解析を Worker でまとめて行う
+  analyze(req: AnalyzeRequest, params: { analysis: AnalysisParams; segmentation: SegmentationParams },
+          opts?: { signal?: CancelSignal }): Promise<AnalysisResult>;
 }
+// CancelSignal：AbortSignal をそのまま渡せる最小の形（application 層は DOM の型を使わない）
 interface RecordingRepository { save(r, audio, analysis): Promise<void>; list(q): ...; get(id): ...; delete(id): ... }
 interface AudioFileExporter { exportWav(fileName: string, samples: Float32Array, sampleRate: number): Promise<void> }
-interface AudioPlayer { play(samples: Float32Array, sampleRate: number): Promise<void>; stop(): void }
+interface AudioPlayer { play(samples: Float32Array, sampleRate: number, range?: { start: number; end: number }): Promise<void>; stop(): void }
 interface Clock { now(): Date }
 interface Timer { delay(ms: number): Promise<void> }   // application から setTimeout を直接使わないため
 interface IdGenerator { newId(): string }
@@ -106,7 +107,8 @@ interface IdGenerator { newId(): string }
 - WAVの作成（`infrastructure/export/wav.ts`）は `AudioFileExporter` の実装の中で行う。E2E用の音源もこのエンコーダで作る
 - 収録の制御（開始・停止・上限・音量の通知）は application の `Recorder`（`usecases/recorder.ts`）
 - リアルタイム解析：ワークレットのチャンクはメインスレッドを経由して Worker（`realtime.worker.ts`）に複製して送る（MessagePort の直結は、必要になったら行う）。Worker は全チャンクをリングバッファに入れ、計算は最新のチャンクだけ行う。基音は Hz で返し、基準ピッチに対する音名とセントは画面側で求める（設定を変えても Worker に知らせなくてよい）
-- 吹き終えた後の解析は別の Worker（`analysis.worker.ts`）。リアルタイムの表示を止めないため
+- 吹き終えた後の解析は別の Worker（`analysis.worker.ts`）。リアルタイムの表示を止めないため。最大4つの Worker を並べ（`WorkerAnalyzer`、録音のキーで振り分け）、検証ラボの再計算は `runConcurrently` で並行して流す。Worker はピッチ列を録音のキーとピッチのパラメータごとに覚えておき（最大200件）、ピッチに関係しないパラメータだけ変えた再計算を速くする
+- 収録中のテイクの数え上げは `Recorder` が `Segmenter`（domain）で行い、目標の回数で自動停止する。背景音は録音開始直前1秒のフレームのレベル（`preRollFrameDb`）から求め、保存して区切り直しにも使う
 
 ユースケースのテストでは、すべて偽物の実装（`src/application/testing/fakes.ts`）に差し替える。
 

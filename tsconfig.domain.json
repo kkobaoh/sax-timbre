@@ -1,7 +1,7 @@
 {
   // domain: ブラウザAPIもDOMの型も使えない（window や AudioContext を書くと型エラー）
   "extends": "./tsconfig.base.json",
-  "compilerOptions": { "lib": ["ES2022"], "types": [] },
+  "compilerOptions": { "lib": ["ES2022"], "types": [], "erasableSyntaxOnly": true },
   "include": ["src/domain/**/*.ts"],
   "exclude": ["src/**/*.test.ts"]
 }

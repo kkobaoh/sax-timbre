@@ -50,7 +50,11 @@ export const median = (v: number[]): number => {
 export class RealtimeTuner {
   private readonly recent: number[] = [];
 
-  constructor(private readonly params: TunerParams = DEFAULT_TUNER) {}
+  private readonly params: TunerParams;
+
+  constructor(params: TunerParams = DEFAULT_TUNER) {
+    this.params = params;
+  }
 
   /** 中央値の周波数。無効なら null */
   push(chunk: Float32Array, fs: number): number | null {

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import type { CapturedRecording } from '../../domain/model/capture.ts';
 import { toMicSettings } from '../../domain/model/mic.ts';
+import { DEFAULT_SEGMENTATION } from '../../domain/model/params.ts';
 import { FakeCaptureStream, FixedClock, ManualTimer } from '../testing/fakes.ts';
 import { Recorder, type LevelReading } from './recorder.ts';
 
@@ -157,5 +159,41 @@ describe('Recorder：収録', () => {
   it('収録していないのに停止するとエラー', async () => {
     const { recorder } = setup();
     await expect(recorder.stop()).rejects.toThrow('収録していません');
+  });
+});
+
+describe('Recorder：テイクの数え上げ（RV）', () => {
+  const SEG = { ...DEFAULT_SEGMENTATION, frameSec: 0.01, minTakeSec: 0.3, onsetHoldSec: 0.02, offsetHoldSec: 0.03, targetTakes: 2 };
+
+  it('目標のテイク数がそろったら自動で止まり、テイクの位置と直前の背景音を残す', () => {
+    const { stream, recorder } = setup({ segmentation: SEG });
+    const progress: number[] = [];
+    let rec: CapturedRecording | null = null;
+    recorder.onTakes((p) => progress.push(p.counted.length));
+    recorder.onAutoStop((r) => (rec = r));
+    for (let i = 0; i < 10; i++) stream.push(0.001); // 待機中の背景音 −60 dBFS
+    recorder.start();
+    const loud = () => stream.push(0.5);
+    const quiet = () => stream.push(0.001);
+    loud(); loud(); loud(); loud(); quiet(); // 1回目 0.4秒
+    loud(); loud(); quiet(); // 短すぎる 0.2秒
+    expect(recorder.isCapturing).toBe(true);
+    loud(); loud(); loud(); loud(); quiet(); // 2回目
+    expect(rec).not.toBeNull();
+    const r = rec as unknown as CapturedRecording;
+    expect(r.takes).toEqual([{ start: 0, end: 400 }, { start: 800, end: 1200 }]);
+    expect(r.reachedTargetTakes).toBe(true);
+    expect(r.preRollFrameDb).toHaveLength(100);
+    expect(r.preRollFrameDb[0]).toBeCloseTo(-60, 0);
+    expect(progress.at(-1)).toBe(2);
+  });
+
+  it('区切りを指定しなければテイクは数えない（R1）', async () => {
+    const { stream, recorder } = setup();
+    recorder.start();
+    stream.push(0.5);
+    const r = await recorder.stop();
+    expect(r.takes).toEqual([]);
+    expect(r.reachedTargetTakes).toBe(false);
   });
 });

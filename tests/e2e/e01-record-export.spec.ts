@@ -41,7 +41,7 @@ test('E-01 録音して停止し、WAVを書き出す', async ({ page }) => {
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: 'WAVを書き出す' }).click();
   const download = await downloadPromise;
-  expect(download.suggestedFilename()).toMatch(/^sax-timbre-\d{8}-\d{6}\.wav$/);
+  expect(download.suggestedFilename()).toMatch(/^sax_G4_\d{8}-\d{6}\.wav$/);
   const wav = decodeWav16(new Uint8Array(await readFile((await download.path())!)));
 
   const seconds = wav.samples.length / wav.sampleRate;
@@ -54,7 +54,8 @@ test('E-01 録音して停止し、WAVを書き出す', async ({ page }) => {
   expect(Math.abs(cents(f0, BB3_442))).toBeLessThan(5);
   await expect(page.getByRole('status').filter({ hasText: download.suggestedFilename() })).toBeVisible();
 
-  // 録り直すと待機に戻る
+  // 保存していないので、録り直すときに確認が出る（D8）
   await page.getByRole('button', { name: '録り直す' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: '保存せずに録り直す' }).click();
   await expect(page.getByRole('button', { name: '録音を始める' })).toBeEnabled();
 });

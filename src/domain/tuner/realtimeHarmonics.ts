@@ -10,9 +10,11 @@ export class RealtimeHarmonics {
   private filled = 0;
   private readonly history: number[][] = [];
 
-  constructor(
-    private readonly opts = { smoothing: 3, floorDb: -60, bandwidth: 0.2 },
-  ) {}
+  private readonly opts: { smoothing: number; floorDb: number; bandwidth: number };
+
+  constructor(opts = { smoothing: 3, floorDb: -60, bandwidth: 0.2 }) {
+    this.opts = opts;
+  }
 
   /** 届いた音声を溜める（計算はしない） */
   append(samples: Float32Array): void {

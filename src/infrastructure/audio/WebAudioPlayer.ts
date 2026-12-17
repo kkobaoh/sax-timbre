@@ -5,8 +5,9 @@ export class WebAudioPlayer implements AudioPlayer {
   private context: AudioContext | null = null;
   private current: { source: AudioBufferSourceNode; done: () => void } | null = null;
 
-  async play(samples: Float32Array, sampleRate: number): Promise<void> {
+  async play(all: Float32Array, sampleRate: number, range?: { start: number; end: number }): Promise<void> {
     this.stop();
+    const samples = range ? all.subarray(Math.max(0, range.start), Math.min(all.length, range.end)) : all;
     this.context ??= new AudioContext();
     const ctx = this.context;
     await ctx.resume();

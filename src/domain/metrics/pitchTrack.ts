@@ -9,6 +9,8 @@ export type Track = {
   /** フレームの窓の長さ（点）。フレーム i は [i·hop, i·hop + window) */
   window: number;
   values: (number | null)[];
+  /** 最初のフレームの先頭（サンプル位置）。省略時0 */
+  offset?: number;
 };
 
 type PitchParams = Pick<AnalysisParams, 'yinWindow' | 'hopSec' | 'yinThreshold' | 'minHz' | 'maxHz' | 'maxAperiodicity' | 'minRmsDb'>;
@@ -27,7 +29,7 @@ export function pitchTrack(x: Float32Array, fs: number, p: PitchParams, from = 0
     const r = yin(x, fs, start, p.yinWindow, { minHz: p.minHz, maxHz: p.maxHz, threshold: p.yinThreshold });
     values.push(r && r.aperiodicity <= p.maxAperiodicity ? r.hz : null);
   }
-  return { hop, window: span, values };
+  return { hop, window: span, values, offset: from };
 }
 
 /** 10 ms ごとの RMS（dBFS）。窓は levelWindow 点 */
@@ -35,7 +37,7 @@ export function levelTrack(x: Float32Array, fs: number, p: Pick<AnalysisParams, 
   const hop = Math.max(1, Math.round(p.hopSec * fs));
   const values: number[] = [];
   for (let start = from; start + p.levelWindow <= to; start += hop) values.push(rmsDb(x, start, p.levelWindow));
-  return { hop, window: p.levelWindow, values };
+  return { hop, window: p.levelWindow, values, offset: from };
 }
 
 export function mean(v: number[]): number {

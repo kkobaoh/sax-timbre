@@ -2,19 +2,28 @@
  * composition root：各層の組み立てはここだけで行う（08-architecture.md §8.2）。
  */
 import { exportRecordingWav } from '../application/usecases/exportRecordingWav.ts';
+import { savePlayingStyle, saveSetting } from '../application/usecases/library.ts';
 import { openMicrophone } from '../application/usecases/openMicrophone.ts';
 import { updatePreferences } from '../application/usecases/preferences.ts';
 import { Recorder } from '../application/usecases/recorder.ts';
-import { analyzeTuning } from '../application/usecases/tuningResult.ts';
+import { analysisFor, analyzeCapture, loadRecording, saveRecording } from '../application/usecases/recordings.ts';
+import { labRecordings, runLabAnalysis } from '../application/usecases/runLabAnalysis.ts';
+import { ANALYSIS_VERSION, DEFAULT_SEGMENTATION } from '../domain/model/params.ts';
+import { fromPcm16 } from '../domain/model/recording.ts';
+import { localDay } from '../domain/validation/adoption.ts';
 import { WebAudioPlayer } from '../infrastructure/audio/WebAudioPlayer.ts';
 import { WebMicrophone } from '../infrastructure/audio/WebMicrophone.ts';
 import { DownloadWavExporter } from '../infrastructure/export/DownloadWavExporter.ts';
 import { requestPersistence } from '../infrastructure/storage/db.ts';
+import { CryptoIdGenerator, IdbPlayingStyleRepository, IdbRecordingRepository, IdbSettingRepository } from '../infrastructure/storage/IdbRepositories.ts';
 import { IdbPreferencesStore } from '../infrastructure/storage/IdbPreferencesStore.ts';
 import { SystemClock, SystemTimer } from '../infrastructure/system/SystemClock.ts';
-import { WorkerAnalyzer } from '../infrastructure/worker/WorkerAnalyzer.ts';
+import { runConcurrently, WorkerAnalyzer } from '../infrastructure/worker/WorkerAnalyzer.ts';
 import { WorkerRealtimeAnalyzer } from '../infrastructure/worker/WorkerRealtimeAnalyzer.ts';
 import type { AppDependencies } from '../presentation/App.tsx';
+
+/** 保存する録音に記録するアプリの版 */
+export const APP_VERSION = '0.1.0';
 
 export function composeApp(): AppDependencies {
   const microphone = new WebMicrophone();
@@ -24,16 +33,18 @@ export function composeApp(): AppDependencies {
   const timer = new SystemTimer();
   const prefsStore = new IdbPreferencesStore();
   const analyzer = new WorkerAnalyzer();
+  const repo = new IdbRecordingRepository();
+  const settings = new IdbSettingRepository();
+  const styles = new IdbPlayingStyleRepository();
+  const ids = new CryptoIdGenerator();
   let realtime: WorkerRealtimeAnalyzer | null = null;
+  const tzOffset = () => new Date().getTimezoneOffset();
 
   return {
     recording: {
       openMicrophone: () => openMicrophone(microphone),
       closeMicrophone: () => microphone.close(),
-      createRecorder: (mic) => new Recorder({ stream: mic.stream, settings: mic.settings, clock, timer }),
-      exportWav: (rec) => exportRecordingWav(exporter, rec),
-      play: (rec) => player.play(rec.samples, rec.sampleRate),
-      stopPlayback: () => player.stop(),
+      createRecorder: (mic) => new Recorder({ stream: mic.stream, settings: mic.settings, clock, timer }, { segmentation: DEFAULT_SEGMENTATION }),
       subscribeRealtime: (mic, cb) => {
         realtime ??= new WorkerRealtimeAnalyzer();
         const rt = realtime;
@@ -46,9 +57,40 @@ export function composeApp(): AppDependencies {
           rt.reset();
         };
       },
-      analyzeTuning: (rec, note, referencePitchHz) =>
-        analyzeTuning(analyzer, { samples: rec.samples, sampleRate: rec.sampleRate, note, referencePitchHz }),
+      analyze: (rec, note, referencePitchHz) => analyzeCapture(analyzer, clock, rec, { note, referencePitchHz }),
+      save: (rec, analysis, ctx) => saveRecording({ repo, ids }, rec, analysis, { ...ctx, appVersion: APP_VERSION }),
     },
+    library: {
+      listSettings: () => settings.list(),
+      saveSetting: (input, existing) => saveSetting({ repo: settings, ids, clock }, input, existing),
+      listStyles: () => styles.list(),
+      saveStyle: (input, existing) => savePlayingStyle({ repo: styles, ids, clock }, input, existing),
+    },
+    history: {
+      list: (note) => repo.list(note),
+      open: async (id) => {
+        const loaded = await loadRecording(repo, id);
+        if (!loaded) return null;
+        return { recording: loaded.recording, samples: loaded.samples, analysis: await analysisFor(analyzer, clock, loaded, ANALYSIS_VERSION) };
+      },
+      delete: (id) => repo.delete(id),
+      exportWav: (samples, sampleRate, startedAt, note) => exportRecordingWav(exporter, { samples, sampleRate, startedAt }, note),
+    },
+    lab: {
+      recordings: (a) => labRecordings(repo, a),
+      dayOf: (iso) => localDay(iso, tzOffset()),
+      run: (a, params, opts) =>
+        runLabAnalysis({ repo, analyzer, clock, tzOffsetMinutes: tzOffset() }, a, params, {
+          ...opts,
+          analyzeMany: (jobs) => runConcurrently(jobs, analyzer.size),
+        }),
+      loadSamples: async (id) => {
+        const r = await repo.get(id);
+        const audio = r && (await repo.getAudio(r.audioId));
+        return audio ? { samples: fromPcm16(audio.pcm16), sampleRate: audio.sampleRate } : null;
+      },
+    },
+    player,
     preferences: {
       load: () => prefsStore.load(),
       update: (current, patch) => updatePreferences(prefsStore, current, patch),

@@ -23,28 +23,44 @@ export type YinResult = {
  * x[start, start + window + maxLag) を使って推定する。届かなければ null。
  * window は積分窓の長さ。
  */
+const bufferCache = new Map<number, { re: Float64Array; im: Float64Array; cr: Float64Array; ci: Float64Array }>();
+function buffers(n: number) {
+  let b = bufferCache.get(n);
+  if (!b) {
+    b = { re: new Float64Array(n), im: new Float64Array(n), cr: new Float64Array(n), ci: new Float64Array(n) };
+    bufferCache.set(n, b);
+  }
+  return b;
+}
+
 export function yin(x: ArrayLike<number>, fs: number, start: number, window: number, p: YinParams = DEFAULT_YIN): YinResult | null {
   const maxLag = Math.min(Math.ceil(fs / p.minHz), window);
   const minLag = Math.max(2, Math.floor(fs / p.maxHz));
   const total = window + maxLag;
   if (start < 0 || start + total > x.length) return null;
 
-  // r(τ) = Σ_{j<window} x[j]·x[j+τ] をFFTで求める
-  const n = nextPow2(total + window);
-  const ar = new Float64Array(n), ai = new Float64Array(n);
-  const br = new Float64Array(n), bi = new Float64Array(n);
-  for (let i = 0; i < window; i++) ar[i] = x[start + i]!;
-  for (let i = 0; i < total; i++) br[i] = x[start + i]!;
-  fft(ar, ai);
-  fft(br, bi);
-  // conj(A)·B
-  for (let k = 0; k < n; k++) {
-    const re = ar[k]! * br[k]! + ai[k]! * bi[k]!;
-    const im = ar[k]! * bi[k]! - ai[k]! * br[k]!;
-    ar[k] = re;
-    ai[k] = im;
+  // r(τ) = Σ_{j<window} x[j]·x[j+τ] をFFTで求める。
+  // 使うのは τ ≥ 0 だけで j+τ < total なので、長さ total 以上なら循環の折り返しは起きない
+  const n = nextPow2(total);
+  const { re, im } = buffers(n);
+  // 2つの実数列を1回の複素FFTで変換する：z = a + i·b
+  for (let i = 0; i < n; i++) {
+    re[i] = i < window ? x[start + i]! : 0;
+    im[i] = i < total ? x[start + i]! : 0;
   }
-  fft(ar, ai, true);
+  fft(re, im);
+  // A[k] = (Z[k] + conj(Z[n−k]))/2、B[k] = (Z[k] − conj(Z[n−k]))/(2i)。C = conj(A)·B
+  const cr = buffers(n).cr, ci = buffers(n).ci;
+  for (let k = 0; k < n; k++) {
+    const j = (n - k) & (n - 1);
+    const zr = re[k]!, zi = im[k]!, wr = re[j]!, wi = -im[j]!;
+    const ar = (zr + wr) / 2, ai = (zi + wi) / 2;
+    const br = (zi - wi) / 2, bi = -(zr - wr) / 2;
+    cr[k] = ar * br + ai * bi;
+    ci[k] = ar * bi - ai * br;
+  }
+  fft(cr, ci, true);
+  const ar = cr;
 
   // 窓のエネルギー e(τ) = Σ_{j<window} x[j+τ]²（累積和）
   const cum = new Float64Array(total + 1);

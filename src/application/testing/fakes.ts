@@ -67,3 +67,42 @@ export class RecordingExporter implements AudioFileExporter {
     this.calls.push({ fileName, samples, sampleRate });
   }
 }
+
+import type { AudioData, Recording } from '../../domain/model/recording.ts';
+import type { IdGenerator, RecordingRepository, StoredAnalysis } from '../ports/Repositories.ts';
+
+export class SequentialIds implements IdGenerator {
+  private n = 0;
+  newId() {
+    return `id-${++this.n}`;
+  }
+}
+
+export class InMemoryRecordingRepository implements RecordingRepository {
+  recordings = new Map<string, Recording>();
+  audio = new Map<string, AudioData>();
+  analyses = new Map<string, StoredAnalysis>();
+  async save(r: Recording, a: AudioData, an: StoredAnalysis | null) {
+    this.recordings.set(r.id, r);
+    this.audio.set(a.id, a);
+    if (an) this.analyses.set(r.id, an);
+  }
+  async list(note?: string) {
+    return [...this.recordings.values()].filter((r) => !note || r.note === note).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+  async get(id: string) {
+    return this.recordings.get(id);
+  }
+  async getAudio(id: string) {
+    return this.audio.get(id);
+  }
+  async getAnalysis(id: string) {
+    return this.analyses.get(id);
+  }
+  async delete(id: string) {
+    const r = this.recordings.get(id);
+    if (r) this.audio.delete(r.audioId);
+    this.recordings.delete(id);
+    this.analyses.delete(id);
+  }
+}

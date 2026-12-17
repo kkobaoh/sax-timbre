@@ -78,3 +78,30 @@
 .summaryGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .summaryGrid > div { background: #f9fafb; border-radius: 8px; padding: 8px 10px; }
 .big { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.danger { min-height: 48px; border-radius: 10px; padding: 0 16px; font-size: 16px; font-weight: 700; border: 0; background: #b91c1c; color: #fff; }
+.barRect { fill: var(--mine); }
+.errBar { stroke: var(--ink); stroke-width: 1.5; }
+.axisText { font-size: 10px; fill: var(--ink-sub); }
+.metricTable { width: 100%; border-collapse: collapse; font-size: 13px; }
+.metricTable th, .metricTable td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.metricTable thead th { font-size: 11px; color: var(--ink-sub); font-weight: 500; }
+.takeList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.takeList li { display: flex; justify-content: space-between; padding: 6px 8px; border-radius: 6px; background: #f9fafb; }
+.selectRow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.selectRow button { min-height: 48px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); text-align: left; padding: 4px 8px; display: flex; flex-direction: column; justify-content: center; }
+.selectRow button span:first-child { font-size: 11px; color: var(--ink-sub); }
+.selectRow button span:last-child { font-size: 13px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.choiceList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.choiceList li { display: flex; gap: 6px; align-items: stretch; }
+.choice { flex: 1; min-height: 48px; text-align: left; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 6px 10px; font-size: 14px; }
+.choice[aria-pressed='true'] { border: 2px solid var(--mine); background: #eff6ff; }
+.formGrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.formGrid select, .formGrid input { width: 100%; min-width: 0; }
+.labBar { display: flex; flex-direction: column; }
+.labBar > button { min-height: 52px; }
+.badge { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 4px; background: #fff7ed; color: #9a3412; margin-right: 4px; }
+.historyItem { display: flex; gap: 8px; align-items: center; }
+.historyItem > button:first-child { flex: 1; text-align: left; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 10px 12px; min-height: 56px; }
+.dot { fill: var(--mine); fill-opacity: 0.7; cursor: pointer; }
+.dotSelected { fill: var(--target); stroke: var(--ink); stroke-width: 1.5; cursor: pointer; }
+details.panel > summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; }
