@@ -7,7 +7,6 @@
 flowchart TB
   subgraph dev["開発者のPC"]
     repoLocal["ソースコード"]
-    pyTools["tools/validation（Python）<br/>指標の検証"]
     convert["内蔵音の変換<br/>AIFF → モノラルWAV"]
   end
 
@@ -26,7 +25,7 @@ flowchart TB
       app["アプリ本体"]
       idb[("IndexedDB<br/>録音・音声・解析結果・設定")]
     end
-    dl["ダウンロードフォルダ<br/>WAV・ZIP"]
+    dl["ダウンロードフォルダ<br/>1件のWAV"]
   end
 
   iowa["アイオワ大学<br/>Musical Instrument Samples"]
@@ -40,9 +39,10 @@ flowchart TB
   micHW -- "音声" --> app
   app <--> idb
   app -- "書き出し" --> dl
-  dl -. "PCへ手動で移動" .-> pyTools
+  dl -. "必要なときだけPCで確認" .-> repoLocal
 ```
 - スマホからの外部通信は、Cloudflareから画面ファイルを取ることだけ（CSP `connect-src 'self'`）
+- 指標の検証はスマホのブラウザ上の検証ラボで行う。PCでの解析はしない（WAVの書き出しは、アプリの計算に疑問が出たときの確認用）
 - アクセス制限（Cloudflare Access）を付けるかは未決（[U2](../spec/11-decisions.md)）
 
 ## 2. ブラウザ内のスレッド構成とデータの流れ
@@ -65,7 +65,7 @@ flowchart LR
   subgraph worker["Web Worker（解析）"]
     tuner["チューナー<br/>YIN・直近5回の中央値"]
     rt["リアルタイム倍音<br/>FFT 8192点・直近3回平均"]
-    ana["指標の計算<br/>（domainの純粋関数）"]
+    ana["指標の計算<br/>（domainの純粋関数）<br/>パラメータを外から受け取る"]
   end
 
   idb[("IndexedDB")]
@@ -82,6 +82,9 @@ flowchart LR
   meter --> ui
   uc -- "収録終了後：音声と区切り" --> ana
   ana -- "解析結果" --> uc
+  lab["検証ラボ<br/>試しているパラメータ"] -- "保存済み音声＋パラメータ" --> ana
+  ana -- "再計算の結果（保存しない）" --> lab
+  idb -- "保存済み音声" --> lab
   uc <--> idb
   uc --> ui
 ```
@@ -92,7 +95,7 @@ flowchart LR
 ```mermaid
 flowchart TB
   subgraph presentation["presentation"]
-    screens["画面<br/>RecordScreen・ResultScreen・HistoryScreen"]
+    screens["画面<br/>RecordScreen・ResultScreen・HistoryScreen・LabScreen"]
     vm["ViewModel<br/>表示用の変換"]
   end
   subgraph infrastructure["infrastructure"]
@@ -103,7 +106,7 @@ flowchart TB
     sys["SystemClock・CryptoIdGenerator<br/>WebAudioPlayer"]
   end
   subgraph application["application"]
-    usecases["ユースケース<br/>captureTakes・analyzeRecording・saveRecording<br/>compareRecordings・exportAll ほか"]
+    usecases["ユースケース<br/>captureTakes・analyzeRecording・saveRecording<br/>compareRecordings・runLabAnalysis ほか"]
     ports["ポート（インターフェース）<br/>Microphone・Analyzer・RealtimeAnalyzer<br/>RecordingRepository・FileExporter・Clock ほか"]
   end
   subgraph domain["domain"]
@@ -112,6 +115,7 @@ flowchart TB
     metrics["metrics<br/>倍音・明るさ・息の成分・安定性"]
     segm["segmentation"]
     comp["comparison<br/>比較・フィードバック・目標値・ベスト候補"]
+    valid["validation<br/>採用判定"]
     model["model<br/>エンティティと値"]
   end
   root["composition root<br/>src/composition/root.ts"]
@@ -120,7 +124,8 @@ flowchart TB
   screens --> usecases
   vm --> model
   usecases --> ports
-  usecases --> comp & segm & model
+  usecases --> comp & segm & model & valid
+  valid --> metrics
   webMic -. "実装" .-> ports
   workerAn -. "実装" .-> ports
   repoImpl -. "実装" .-> ports

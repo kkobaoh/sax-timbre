@@ -16,6 +16,7 @@
 | [08-architecture.md](08-architecture.md) | 層構成、ディレクトリ、ポート、依存ルール、配信 |
 | [09-testing.md](09-testing.md) | TDDの進め方、単体・結合・E2E、合成音源 |
 | [10-plan.md](10-plan.md) | マイルストーン、作業順、指標の検証、受け入れ基準 |
-| [11-decisions.md](11-decisions.md) | 未決事項と提案、元仕様の曖昧な点 |
+| [11-decisions.md](11-decisions.md) | 決定事項、未決事項と提案、元仕様の曖昧な点 |
+| [12-lab.md](12-lab.md) | 検証ラボ（ブラウザ上での指標の試行錯誤） |
 
 図（ユースケース図・システム構成図・ドメインモデル図・オブジェクト図）は [../diagrams/](../diagrams/README.md)。

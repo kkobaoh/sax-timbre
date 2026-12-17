@@ -7,7 +7,7 @@
 | 収録 | AudioWorklet |
 | 解析 | Web Worker（Comlinkは使わず、型付きメッセージで自作） |
 | 保存 | IndexedDB（`idb` ラッパー） |
-| 書き出し | `fflate`（ZIP） |
+| 書き出し | 1件のWAVは自作（wav.ts）。全データのZIP（`fflate`）はMVP後 |
 | テスト | Vitest（単体・ユースケース）、Playwright（結合・E2E） |
 | 静的チェック | ESLint、dependency-cruiser、層ごとの tsconfig |
 | 配信 | Cloudflare Workers Static Assets、Cloudflare Viteプラグイン、Wrangler |
@@ -43,6 +43,7 @@ src/
     metrics/        harmonics.ts, brightness.ts, hnr.ts, stability.ts, steady.ts, analyze.ts
     segmentation/   segmenter.ts
     comparison/     compare.ts, feedback.ts, target.ts, best.ts, tunerAdvice.ts
+    validation/     adoption.ts（検証ラボの集計と採用判定）, paramsRange.ts
     model/          recording.ts, setting.ts, analysis.ts, params.ts（ANALYSIS_VERSION）
   application/
     ports/          Microphone.ts, CaptureStream.ts, RealtimeAnalyzer.ts, Analyzer.ts,
@@ -50,7 +51,7 @@ src/
                     FileExporter.ts, AudioPlayer.ts, Clock.ts, IdGenerator.ts, BuiltinReferenceSource.ts
     usecases/       startListening.ts, captureTakes.ts, analyzeRecording.ts, saveRecording.ts,
                     compareRecordings.ts, assignReference.ts, suggestBest.ts, computeTarget.ts,
-                    deleteRecording.ts, exportAll.ts, exportWav.ts, reanalyzeOutdated.ts
+                    deleteRecording.ts, exportWav.ts, reanalyzeOutdated.ts, runLabAnalysis.ts
   infrastructure/
     audio/          WebMicrophone.ts, capture.worklet.ts, WebAudioPlayer.ts
     worker/         analysis.worker.ts, WorkerAnalyzer.ts, protocol.ts
@@ -58,7 +59,7 @@ src/
     export/         wav.ts（純粋関数）, zip.ts, DownloadExporter.ts
     system/         SystemClock.ts, CryptoIdGenerator.ts, FetchBuiltinReference.ts
   presentation/
-    screens/        RecordScreen, ResultScreen, HistoryScreen
+    screens/        RecordScreen, ResultScreen, HistoryScreen, LabScreen
     components/     Tuner, HarmonicBars, LevelMeter, MicStatus, Charts, Sheets...
     viewmodels/     表示用の変換（純粋関数、単体テスト対象）
   composition/root.ts
@@ -70,7 +71,6 @@ tests/
   e2e/              *.spec.ts（E-xx ごと）
   integration/      IndexedDB・ワークレット・Workerの実ブラウザテスト
   fixtures/         生成されたWAV（.gitignore、CIで生成）
-tools/validation/   指標の検証用Python（10-plan.md）
 wrangler.jsonc
 ```
 
@@ -89,7 +89,10 @@ interface RealtimeAnalyzer {       // Worker：チューナーと倍音
   onTuner(cb: (t: TunerReading | null) => void): Unsubscribe;
   onHarmonics(cb: (h: number[] | null) => void): Unsubscribe;
 }
-interface Analyzer { analyze(input: AnalyzeInput): Promise<AnalysisResult> }   // Worker
+interface Analyzer {                                   // Worker
+  analyze(input: AnalyzeInput, params: AnalysisParams, seg: SegmentationParams,
+          opts?: { signal?: AbortSignal }): Promise<AnalysisResult>;
+}
 interface RecordingRepository { save(r, audio, analysis): Promise<void>; list(q): ...; get(id): ...; delete(id): ... }
 interface FileExporter { download(name: string, bytes: Uint8Array, mime: string): Promise<void> }
 interface AudioPlayer { play(pcm: Float32Array, sampleRate: number, opts?): Promise<void>; stop(): void }

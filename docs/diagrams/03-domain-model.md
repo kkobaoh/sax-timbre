@@ -246,7 +246,70 @@ classDiagram
   class TakeMetrics
 ```
 
-## 4. 不変条件（ドメインのルール）
+## 4. 検証ラボ（計算で作られ、保存しない）
+```mermaid
+classDiagram
+  direction LR
+
+  class LabParams {
+    <<値>>
+    analysis : AnalysisParams
+    segmentation : SegmentationParams
+    validate()
+    toJson()
+    fromJson()
+  }
+  class ConditionAssignment {
+    <<値>>
+    note
+    a : 吹き方ID
+    b : 吹き方ID
+    control : 吹き方ID
+  }
+  class LabRun {
+    <<値>>
+    params : LabParams
+    takeValues
+  }
+  class ConditionDayStats {
+    <<値>>
+    day : ローカル日付
+    condition : A | B | 対照
+    n : テイク数
+    mean
+    sd
+  }
+  class DayVerdict {
+    <<値>>
+    day
+    delta : Aの平均 − Bの平均
+    spread : s
+    controlDelta : Aの平均 − 対照の平均
+    large : |delta| > 2s
+    controlSimilar : |controlDelta| ≥ 0.5|delta|
+  }
+  class MetricAdoption {
+    <<値>>
+    metric
+    verdict : 採用 | 不採用 | 判定に2日分が必要
+    reason
+    changedFromDefault : boolean
+  }
+  class AnalysisParams
+  class SegmentationParams
+  class Recording
+
+  LabParams *-- AnalysisParams
+  LabParams *-- SegmentationParams
+  LabRun --> LabParams
+  LabRun ..> Recording : 保存済み音声から再計算
+  LabRun ..> ConditionAssignment
+  LabRun "1" *-- "*" ConditionDayStats
+  MetricAdoption "1" *-- "1..*" DayVerdict
+  DayVerdict ..> ConditionDayStats
+```
+
+## 5. 不変条件（ドメインのルール）
 | ルール | 守る場所 |
 |---|---|
 | 比較できるのは同じ音（記譜音）どうしだけ | `Comparison` の生成時に検査 |
@@ -259,3 +322,5 @@ classDiagram
 | ベスト候補・目標値の対象は `performer = self` かつ `source = mic` | 対応する関数 |
 | 解析結果は `analysisVersion` が現在と同じときだけ有効 | `AnalysisResult` の利用時 |
 | 3秒未満のテイクは数えない（内蔵音を除く） | `Segmenter` |
+| 検証ラボの再計算は保存済みの解析結果を変えない | `LabRun` はメモリのみ |
+| 採用は2日とも差が2sを超えて同じ向き、かつ対照で同程度の差が出ていないときだけ | `MetricAdoption` |

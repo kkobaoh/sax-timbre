@@ -55,6 +55,8 @@ type Preferences = {
   showRealtimeHarmonics: boolean;
   enabledNotes: WrittenNote[];                    // 初期値 ['G4']
   targetFactor: number;                           // 初期値 0.9
+  labParams: { analysis: AnalysisParams; segmentation: SegmentationParams } | null;  // 検証ラボで試している値
+  labAssignment: { note: WrittenNote; a: string; b: string; control: string } | null; // 吹き方IDの割り当て
 };
 ```
 `AnalysisResult` は [05 §5.7](05-analysis.md)。
@@ -90,7 +92,8 @@ DB名 `sax-timbre`、版 1。
 - ファイル名 `sax_<記譜音>_<yyyyMMdd-HHmmss>.wav`（端末のローカル時刻）
 - `<a download>` と Blob URL で保存
 
-### 全データ（F-11）【提案 D7】
+### 全データ（F-11、MVP後）【案。D7は保留】
+MVPでは作らない。F-13（復元）と合わせて作るときの案として残す。
 1つのZIP（`sax-timbre-export_<yyyyMMdd-HHmmss>.zip`、圧縮は `fflate`）：
 ```
 manifest.json   { schemaVersion: 1, exportedAt, appVersion, analysisVersion,
