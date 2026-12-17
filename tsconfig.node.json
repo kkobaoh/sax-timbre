@@ -1,0 +1,6 @@
+{
+  // 設定ファイル、スクリプト、Playwrightのテスト（Node上で実行）
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": { "lib": ["ES2022", "DOM"], "types": ["node"] },
+  "include": ["vite.config.ts", "vitest.config.ts", "playwright.config.ts", "eslint.config.ts", "cloudflare.config.ts", "scripts/**/*.ts", "tests/**/*.ts"]
+}

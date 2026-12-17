@@ -1,0 +1,6 @@
+{
+  // 単体テスト（Vitest、Node上で実行）
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": { "lib": ["ES2022"], "types": ["node"], "jsx": "react-jsx" },
+  "include": ["src/**/*.test.ts", "src/**/*.test.tsx"]
+}

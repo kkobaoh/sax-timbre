@@ -1,0 +1,9 @@
+{
+  // エディタ用の入口。型検査は npm run typecheck が層ごとに行う
+  "files": [],
+  "references": [
+    { "path": "./tsconfig.app.json" },
+    { "path": "./tsconfig.test.json" },
+    { "path": "./tsconfig.node.json" }
+  ]
+}

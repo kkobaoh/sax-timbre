@@ -1,0 +1,7 @@
+{
+  // application: domain と同じく、ブラウザAPIもDOMの型も使えない
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": { "lib": ["ES2022"], "types": [] },
+  "include": ["src/application/**/*.ts", "src/domain/**/*.ts"],
+  "exclude": ["src/**/*.test.ts"]
+}

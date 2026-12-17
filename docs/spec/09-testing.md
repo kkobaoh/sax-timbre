@@ -40,7 +40,8 @@
 - Playwright の Chromium、デバイス設定 `Pixel 7`（タッチ、412×915）
 - 起動引数：`--use-fake-ui-for-media-stream --use-fake-device-for-media-stream --use-file-for-fake-audio-capture=<fixture.wav>`
   - 起動引数はブラウザ単位なので、音源ごとに spec ファイル（または `test.use({ launchOptions })` の describe）を分ける
-  - 音源の先頭に2秒の無音を置き、ループ再生の影響を避ける（`%noloop` 指定の可否はM0で確認）
+  - 音源の先頭に2秒の無音を置く。ループさせたくない音源は `%noloop` を付ける（M0で動作を確認済み）
+  - 疑似マイクは48 kHzのWAVでも44.1 kHz・2チャンネルとして届く（[../notes/fake-mic.md](../notes/fake-mic.md)）。E2Eでは48 kHz前提の値を固定しない
 - マイク許可は `context.grantPermissions(['microphone'])`
 - 対象は `npm run build && npm run preview` で起動した本番ビルド
 - 自動補正がオフにならない状態（E-04）とマイク拒否（E-03）は、`page.addInitScript` で `MediaStreamTrack.prototype.getSettings` や `getUserMedia` を差し替えて再現する（アプリ側にテスト用の分岐を入れない）
