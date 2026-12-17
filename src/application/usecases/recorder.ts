@@ -1,0 +1,174 @@
+import { CaptureBuffer, type FrameChunk } from '../../domain/audio/captureBuffer.ts';
+import { measureLevel, type Level } from '../../domain/audio/level.ts';
+import { MAX_CAPTURE_SECONDS, type CapturedRecording } from '../../domain/model/capture.ts';
+import type { MicSettings } from '../../domain/model/mic.ts';
+import type { Clock } from '../ports/Clock.ts';
+import type { CaptureStream, Unsubscribe } from '../ports/Microphone.ts';
+import type { Timer } from '../ports/Timer.ts';
+
+export type LevelReading = Level & {
+  /** 直近 clipHoldSeconds 秒のうちに音割れがあったか（警告を読める時間だけ出し続ける） */
+  clipping: boolean;
+};
+
+export type RecorderOptions = {
+  maxSeconds?: number;
+  clipHoldSeconds?: number;
+  /** 停止後、残りの音声が届くのを待つ上限 */
+  stopTimeoutMs?: number;
+};
+
+type Capture = {
+  startFrame: number;
+  maxFrames: number;
+  startedAt: Date;
+  buffer: CaptureBuffer;
+  clipped: boolean;
+  levelTrack: { t: number; rmsDb: number }[];
+};
+
+/**
+ * 収録（F-01〜F-03、R1：手動の開始・停止、上限60秒）。
+ * マイクがオンの間はチャンクごとに音量を知らせ、start〜stop の間の音声をフレーム単位で切り出す。
+ */
+export class Recorder {
+  private readonly levelListeners = new Set<(r: LevelReading) => void>();
+  private readonly progressListeners = new Set<(seconds: number) => void>();
+  private readonly autoStopListeners = new Set<(rec: CapturedRecording) => void>();
+  private readonly unsubscribe: Unsubscribe;
+  private readonly maxSeconds: number;
+  private readonly clipHoldFrames: number;
+  private readonly stopTimeoutMs: number;
+  private lastClipEnd: number | null = null;
+  private capture: Capture | null = null;
+  private waitingForFrame: { frame: number; resolve: () => void } | null = null;
+
+  constructor(
+    private readonly deps: { stream: CaptureStream; settings: MicSettings; clock: Clock; timer: Timer },
+    opts: RecorderOptions = {},
+  ) {
+    this.maxSeconds = opts.maxSeconds ?? MAX_CAPTURE_SECONDS;
+    this.clipHoldFrames = Math.round((opts.clipHoldSeconds ?? 1.5) * deps.stream.sampleRate);
+    this.stopTimeoutMs = opts.stopTimeoutMs ?? 1000;
+    this.unsubscribe = deps.stream.onChunk((c) => this.handleChunk(c));
+  }
+
+  get sampleRate(): number {
+    return this.deps.stream.sampleRate;
+  }
+
+  get micSettings(): MicSettings {
+    return this.deps.settings;
+  }
+
+  get isCapturing(): boolean {
+    return this.capture !== null;
+  }
+
+  onLevel(cb: (r: LevelReading) => void): Unsubscribe {
+    this.levelListeners.add(cb);
+    return () => this.levelListeners.delete(cb);
+  }
+
+  /** 収録中の経過秒 */
+  onProgress(cb: (seconds: number) => void): Unsubscribe {
+    this.progressListeners.add(cb);
+    return () => this.progressListeners.delete(cb);
+  }
+
+  /** 上限に達して自動で止まったとき */
+  onAutoStop(cb: (rec: CapturedRecording) => void): Unsubscribe {
+    this.autoStopListeners.add(cb);
+    return () => this.autoStopListeners.delete(cb);
+  }
+
+  start(): void {
+    if (this.capture) throw new Error('すでに収録中です');
+    this.capture = {
+      startFrame: this.deps.stream.currentFrame(),
+      maxFrames: Math.round(this.maxSeconds * this.sampleRate),
+      startedAt: this.deps.clock.now(),
+      buffer: new CaptureBuffer(),
+      clipped: false,
+      levelTrack: [],
+    };
+  }
+
+  /** 停止して、開始から停止までの音声を返す */
+  async stop(): Promise<CapturedRecording> {
+    const cap = this.capture;
+    if (!cap) throw new Error('収録していません');
+    const stopFrame = Math.min(this.deps.stream.currentFrame(), cap.startFrame + cap.maxFrames);
+    if ((cap.buffer.endFrame ?? -Infinity) < stopFrame) {
+      const arrived = new Promise<void>((resolve) => {
+        this.waitingForFrame = { frame: stopFrame, resolve };
+      });
+      this.deps.stream.flush();
+      await Promise.race([arrived, this.deps.timer.delay(this.stopTimeoutMs)]);
+      this.waitingForFrame = null;
+    }
+    // 待っている間に上限で自動停止していたら、その結果に合わせる
+    if (this.capture !== cap) throw new Error('収録はすでに終わっています');
+    return this.finish(cap, stopFrame, false);
+  }
+
+  /** 収録を捨てて待機に戻る */
+  cancel(): void {
+    this.capture = null;
+    this.waitingForFrame = null;
+  }
+
+  dispose(): void {
+    this.cancel();
+    this.unsubscribe();
+    this.levelListeners.clear();
+    this.progressListeners.clear();
+    this.autoStopListeners.clear();
+  }
+
+  private handleChunk(chunk: FrameChunk): void {
+    const level = measureLevel(chunk.samples);
+    const chunkEnd = chunk.frame + chunk.samples.length;
+    if (level.clipped) this.lastClipEnd = chunkEnd;
+    const clipping = this.lastClipEnd !== null && chunkEnd - this.lastClipEnd <= this.clipHoldFrames;
+    for (const cb of this.levelListeners) cb({ ...level, clipping });
+
+    const cap = this.capture;
+    if (!cap) return;
+    const limit = cap.startFrame + cap.maxFrames;
+    if (chunkEnd <= cap.startFrame) return;
+
+    cap.buffer.append(chunk);
+    const from = Math.max(cap.startFrame, chunk.frame);
+    const to = Math.min(limit, chunkEnd);
+    if (from < to) {
+      const part = measureLevel(chunk.samples.subarray(from - chunk.frame, to - chunk.frame));
+      if (part.clipped) cap.clipped = true;
+      cap.levelTrack.push({ t: (from - cap.startFrame) / this.sampleRate, rmsDb: part.rmsDb });
+    }
+
+    const captured = Math.min(chunkEnd, limit) - cap.startFrame;
+    for (const cb of this.progressListeners) cb(captured / this.sampleRate);
+
+    if (this.waitingForFrame && chunkEnd >= this.waitingForFrame.frame) this.waitingForFrame.resolve();
+    if (chunkEnd >= limit && !this.waitingForFrame) {
+      const rec = this.finish(cap, limit, true);
+      for (const cb of this.autoStopListeners) cb(rec);
+    }
+  }
+
+  private finish(cap: Capture, stopFrame: number, reachedLimit: boolean): CapturedRecording {
+    this.capture = null;
+    const end = Math.max(stopFrame, cap.startFrame);
+    return {
+      startedAt: cap.startedAt,
+      sampleRate: this.sampleRate,
+      samples: cap.buffer.slice(cap.startFrame, end),
+      mic: this.deps.settings,
+      clipped: cap.clipped,
+      dropouts: cap.buffer.dropouts.filter((d) => d.atFrame < end).length,
+      reachedLimit,
+      levelTrack: cap.levelTrack.filter((p) => p.t < (end - cap.startFrame) / this.sampleRate),
+    };
+  }
+}

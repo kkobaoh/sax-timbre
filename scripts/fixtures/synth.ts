@@ -52,3 +52,8 @@ export function concat(...parts: Float32Array[]): Float32Array {
 
 /** 基準ピッチ a4 での MIDI 番号の周波数 */
 export const hz = (midi: number, a4 = 442) => a4 * 2 ** ((midi - 69) / 12);
+
+/** gain 倍して ±1 で切る（音割れの再現） */
+export function hardClip(samples: Float32Array, gain: number): Float32Array {
+  return samples.map((x) => Math.max(-1, Math.min(1, x * gain)));
+}
