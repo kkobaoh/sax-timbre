@@ -34,7 +34,7 @@ flowchart TB
   convert --> repoLocal
   repoLocal -- "push" --> repo
   repo --> ci
-  ci -- "全テスト成功時に wrangler deploy" --> assets
+  ci -- "全テスト成功時に cf deploy" --> assets
   assets -- "画面ファイルの取得のみ" --> app
   micHW -- "音声" --> app
   app <--> idb

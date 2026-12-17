@@ -10,7 +10,7 @@
 | 書き出し | 1件のWAVは自作（wav.ts）。全データのZIP（`fflate`）はMVP後 |
 | テスト | Vitest（単体・ユースケース）、Playwright（結合・E2E） |
 | 静的チェック | ESLint、dependency-cruiser、層ごとの tsconfig |
-| 配信 | Cloudflare Workers Static Assets、Cloudflare Viteプラグイン、Wrangler |
+| 配信 | Cloudflare Workers Static Assets、Cloudflare Viteプラグイン（v2）、Cloudflare CLI（`cf`） |
 | CI | GitHub Actions（lint → typecheck → unit → build → e2e） |
 
 ライブラリのバージョンは導入時の最新安定版に固定する（package-lock をコミット）。
@@ -71,7 +71,7 @@ tests/
   e2e/              *.spec.ts（E-xx ごと）
   integration/      IndexedDB・ワークレット・Workerの実ブラウザテスト
   fixtures/         生成されたWAV（.gitignore、CIで生成）
-wrangler.jsonc
+cloudflare.config.ts
 ```
 
 ## 8.4 主なポート
@@ -111,8 +111,9 @@ interface IdGenerator { newId(): string }
 分割後は他モジュールの公開API（`index.ts`）だけを使う。dependency-cruiser で内部パスへの参照を禁止する。
 
 ## 8.6 配信
-- `wrangler.jsonc`：静的アセットのみ。`assets.directory = "./dist"`、`not_found_handling = "single-page-application"`
+- `cloudflare.config.ts`：静的アセットのみ。`assets.notFoundHandling = "single-page-application"`（Viteプラグインv2は `wrangler.jsonc` を読まないため、Cloudflare公式の移行コマンドで置き換えた）
+- デプロイは `npm run deploy`（ビルド後に `cf deploy --prebuilt`）。CIでは `CLOUDFLARE_API_TOKEN` と `CLOUDFLARE_ACCOUNT_ID` を使う
 - ヘッダ（`public/_headers`）：`Content-Security-Policy: default-src 'self'; connect-src 'self'; media-src 'self' blob:; worker-src 'self' blob:`、`Permissions-Policy: microphone=(self)`
-- HTTPS 必須（マイク）。実機確認は公開URLで行う
+- HTTPS 必須（マイク）。公開前の実機確認はUSB接続のポート転送で `localhost` として開く（[10-plan.md](10-plan.md) §10.4）
 - デプロイ前に本番ビルドで全E2Eを実行（CIで強制）
 - アクセス制限（Cloudflare Access）は未決事項
