@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { LAB_STYLES, seedLab } from '../support/labSeed.ts';
 import { assignLab, openLab } from '../support/lab.ts';
+import { savedPrefs } from '../support/app.ts';
 
 /**
  * E-22：検証ラボでパラメータを変えて再計算、JSONをコピー・貼り付け（F-28、F-29）
@@ -44,7 +45,8 @@ test('E-22 パラメータを変えて再計算し、JSONで戻す', async ({ pa
   await page.getByRole('button', { name: 'この値にする' }).click();
   await expect(bandwidth).toHaveValue('0.05');
 
-  // 再読み込み後も残る（割り当てとパラメータ）
+  // 再読み込み後も残る（割り当てとパラメータ）。保存が終わってから読み込み直す
+  await expect.poll(async () => ((await savedPrefs(page))?.labParams as { analysis: { harmonicBandwidth: number } } | null)?.analysis.harmonicBandwidth).toBe(0.05);
   await page.reload();
   await openLab(page);
   await expect(page.getByLabel('条件B')).toHaveValue('style-b');

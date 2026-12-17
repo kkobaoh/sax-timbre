@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openAndTurnOnMic } from '../support/app.ts';
+import { openAndTurnOnMic, savedPrefs } from '../support/app.ts';
 import { fakeMicLaunchOptions } from '../support/fakeMic.ts';
 import { readTunerCents } from '../support/tuner.ts';
 
@@ -18,6 +18,7 @@ test('E-16 基準ピッチ440と442', async ({ page }) => {
   const at440 = await readTunerCents(page);
   expect(Math.abs(at440 - at442 - 7.85)).toBeLessThanOrEqual(2);
 
+  await expect.poll(async () => (await savedPrefs(page))?.referencePitchHz).toBe(440);
   await page.reload();
   await page.getByRole('button', { name: '設定' }).click();
   await expect(page.getByRole('dialog', { name: '設定' }).getByLabel('基準ピッチ（A4）')).toHaveValue('440');

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Preferences } from '../../domain/model/preferences.ts';
 
 export type PreferencesUseCases = {
@@ -21,13 +21,25 @@ export function usePreferences(useCases: PreferencesUseCases) {
     };
   }, [useCases]);
 
+  // 続けて変えても前の変更を消さないよう、最新の値に重ねて順に保存する
+  const latest = useRef<Preferences | null>(null);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  useEffect(() => {
+    latest.current = prefs;
+  }, [prefs]);
+
   const update = useCallback(
-    async (patch: Partial<Preferences>) => {
-      if (!prefs) return;
-      setPrefs({ ...prefs, ...patch });
-      setPrefs(await useCases.update(prefs, patch));
+    (patch: Partial<Preferences>): Promise<void> => {
+      const current = latest.current;
+      if (!current) return Promise.resolve();
+      const next = { ...current, ...patch };
+      latest.current = next;
+      setPrefs(next);
+      const done = queue.current.then(() => useCases.update(current, patch)).then(() => undefined);
+      queue.current = done.catch(() => {});
+      return done;
     },
-    [prefs, useCases],
+    [useCases],
   );
 
   return { prefs, persisted, update };

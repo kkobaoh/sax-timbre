@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openAndTurnOnMic } from '../support/app.ts';
+import { openAndTurnOnMic, savedPrefs } from '../support/app.ts';
 import { fakeMicLaunchOptions } from '../support/fakeMic.ts';
 
 /** E-19：既知の倍音比の音源で各棒が ±2 dB、無音で棒が消える（F-25） */
@@ -24,6 +24,7 @@ test('E-19 既知の倍音比の音源', async ({ page }) => {
   // 隠すと表示されず、再読み込み後も隠したまま
   await page.getByRole('switch', { name: '隠す' }).check();
   await expect(page.getByRole('list', { name: '倍音の大きさ' })).toHaveCount(0);
+  await expect.poll(async () => (await savedPrefs(page))?.showRealtimeHarmonics).toBe(false);
   await page.reload();
   await page.getByRole('button', { name: 'マイクをオンにする' }).click();
   await expect(page.getByRole('switch', { name: '隠す' })).toBeChecked();
