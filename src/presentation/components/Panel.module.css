@@ -63,7 +63,9 @@
 .trace { width: 100%; height: 56px; background: #f9fafb; border-radius: 6px; }
 
 .bars { list-style: none; margin: 0; padding: 0; height: 120px; display: grid; grid-template-columns: repeat(15, 1fr); gap: 3px; align-items: end; }
-.bars li { height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; font-size: 10px; color: var(--ink-sub); }
+.bars li { height: 100%; min-width: 0; display: flex; flex-direction: column; align-items: center; font-size: 10px; color: var(--ink-sub); }
+.barArea { flex: 1; min-height: 0; width: 100%; display: flex; align-items: flex-end; }
+.barLabel { flex: none; height: 14px; line-height: 14px; }
 .bar { width: 100%; background: var(--mine); border-radius: 2px 2px 0 0; min-height: 1px; }
 
 .backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / 0.35); display: flex; align-items: flex-end; z-index: 10; }

@@ -17,6 +17,10 @@ test('E-19 既知の倍音比の音源', async ({ page }) => {
   const values = await bars.evaluateAll((els) => els.map((e) => Number(e.getAttribute('data-db'))));
   EXPECTED.forEach((e, i) => expect(Math.abs(values[i]! - e), `第${i + 1}倍音`).toBeLessThanOrEqual(2));
 
+  // 棒の下端がそろっている（番号のある列だけずれない）
+  const bottoms = await bars.evaluateAll((els) => els.map((e) => e.firstElementChild!.getBoundingClientRect().bottom));
+  expect(Math.max(...bottoms) - Math.min(...bottoms)).toBeLessThanOrEqual(0.5);
+
   // 音（5秒）が終わり無音になると棒が消える
   await expect(bars).toHaveCount(0, { timeout: 8000 });
   await expect(page.getByRole('region', { name: '倍音（リアルタイム）' })).toContainText('音を吹くと表示されます');
