@@ -18,8 +18,11 @@ export function HarmonicBars({ bars, visible, onToggle }: Props) {
           <ul className={styles.bars} aria-label="倍音の大きさ">
             {bars.map((db, i) => (
               <li key={i} aria-label={`第${i + 1}倍音 ${db.toFixed(1)} dB`} data-db={db.toFixed(2)}>
-                <div className={styles.bar} style={{ height: `${((db + 60) / 60) * 100}%` }} />
-                <span>{[1, 5, 10, 15].includes(i + 1) ? i + 1 : ''}</span>
+                {/* 棒は番号の上の領域の中で高さを決める（番号の有無で棒の位置がずれないように） */}
+                <div className={styles.barArea}>
+                  <div className={styles.bar} style={{ height: `${Math.max(0, Math.min(1, (db + 60) / 60)) * 100}%` }} />
+                </div>
+                <span className={styles.barLabel} aria-hidden="true">{[1, 5, 10, 15].includes(i + 1) ? i + 1 : ''}</span>
               </li>
             ))}
           </ul>
