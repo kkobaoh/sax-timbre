@@ -50,7 +50,7 @@
 - 再読み込みの確認は同じ context で `page.reload()`
 
 ### 合成音源（`scripts/fixtures/generate.ts`、48 kHz・モノラル・16bit。`npm run fixtures`）
-特記なしは実音B♭3（A=442、約234.2 Hz）、倍音 `a_n = −6·(n−1) dB`、ノイズ −50 dB。
+特記なしは実音B♭3（A=442、約234.2 Hz）、倍音 `a_n = −6·(n−1) dB`、ノイズ −50 dB、ピーク 0.4（約 −8 dBFS。上限まで6 dB以上の「余裕あり」）。
 
 | ファイル | 内容 | 使うシナリオ |
 |---|---|---|

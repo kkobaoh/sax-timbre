@@ -24,6 +24,12 @@ test('E-21 検証ラボの採用判定', async ({ page }) => {
   expect(pitch.verdict).toBe('rejected');
   expect(pitch.reasons).not.toBe('');
 
+  // 上限まで余裕の少ないテイク（シードの1件目・3回目だけ）に印が付く
+  await expect(page.locator('[data-headroom="tight"]')).toContainText('1件あります（割れ 0件、ぎりぎり 1件）');
+  await expect(page.locator('[data-tight="true"]')).toHaveCount(1);
+  await page.locator('[data-tight="true"]').click();
+  await expect(page.getByText(/いちばん大きい音：−2\.\d dBFS（上限まで 2\.\d dB、ぎりぎり）/)).toBeVisible();
+
   // テイクの値の図から1テイクを選んで確認できる
   await page.getByRole('button', { name: /^B・2026-12-01・1回目/ }).first().click();
   await expect(page.getByRole('heading', { name: /テイクの確認：2026-12-01・B・1回目/ })).toBeVisible();

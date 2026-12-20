@@ -12,9 +12,12 @@ const FS = 48000;
 const OUT = path.resolve(import.meta.dirname, '../../tests/fixtures');
 const BB3 = 58; // 実音B♭3＝真ん中のソ（記譜G4）
 
-/** 既定の音：実音B♭3（A=442）、−6 dB/次、ノイズ −50 dB（ピーク0.5に対して約 −56 dBFS） */
+/**
+ * 既定の音：実音B♭3（A=442）、−6 dB/次、ノイズ −50 dB（ピーク0.4に対して約 −58 dBFS）。
+ * ピーク0.4（約 −8 dBFS）は、上限まで6 dB以上の余裕がある「余裕あり」の大きさ
+ */
 const note = (seconds: number, extra: Partial<HarmonicToneSpec> = {}) =>
-  harmonicTone({ f0: hz(BB3), fs: FS, seconds, peak: 0.5, noiseDb: -56, fadeSec: 0.02, ...extra });
+  harmonicTone({ f0: hz(BB3), fs: FS, seconds, peak: 0.4, noiseDb: -58, fadeSec: 0.02, ...extra });
 
 /** 無音2秒＋（音5秒＋無音1.5秒）×3 */
 const threeTakes = (extra: Partial<HarmonicToneSpec> = {}) =>
@@ -25,7 +28,7 @@ export const KNOWN_HARMONICS_DB = [0, -3, -8, -12, -6, -20, -25, -15, -30, -35, 
 
 const fixtures: Record<string, Float32Array> = {
   // E-01、M0の疑似マイク確認：無音2秒＋持続音10秒
-  'tone-10s.wav': concat(silence(2, FS), tone({ f0: hz(BB3), seconds: 10, noiseDb: -50 }, FS)),
+  'tone-10s.wav': concat(silence(2, FS), tone({ f0: hz(BB3), seconds: 10, peak: 0.4, noiseDb: -50 }, FS)),
   // E-02：振幅を2倍にして±1で切った（飽和した）持続音
   'clip.wav': concat(silence(2, FS), hardClip(tone({ f0: hz(BB3), seconds: 10, peak: 1 }, FS), 2)),
   // E-15、E-16：B♭3より+20セントの持続音

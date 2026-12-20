@@ -2,6 +2,7 @@ import { CaptureBuffer, type FrameChunk } from '../../domain/audio/captureBuffer
 import { measureLevel, type Level } from '../../domain/audio/level.ts';
 import { MAX_CAPTURE_SECONDS, type CapturedRecording } from '../../domain/model/capture.ts';
 import type { SegmentationParams } from '../../domain/model/params.ts';
+import { PeakHold, peakDbfs } from '../../domain/audio/headroom.ts';
 import { clampBackground, frameLevels, percentile, Segmenter, type Take } from '../../domain/segmentation/segmenter.ts';
 import type { MicSettings } from '../../domain/model/mic.ts';
 import type { Clock } from '../ports/Clock.ts';
@@ -11,11 +12,15 @@ import type { Timer } from '../ports/Timer.ts';
 export type LevelReading = Level & {
   /** 直近 clipHoldSeconds 秒のうちに音割れがあったか（警告を読める時間だけ出し続ける） */
   clipping: boolean;
+  /** 直近 peakHoldSeconds 秒でいちばん大きかった音（dBFS）。試し吹きで上限までの余裕を読むため */
+  recentPeakDb: number;
 };
 
 export type RecorderOptions = {
   maxSeconds?: number;
   clipHoldSeconds?: number;
+  /** 直近の最大ピークを保持する秒数 */
+  peakHoldSeconds?: number;
   /** 停止後、残りの音声が届くのを待つ上限 */
   stopTimeoutMs?: number;
   /** 収録中にテイクを数え、目標数で自動停止する（RV）。null なら手動停止のみ（R1） */
@@ -57,6 +62,7 @@ export class Recorder {
   private readonly clipHoldFrames: number;
   private readonly stopTimeoutMs: number;
   private lastClipEnd: number | null = null;
+  private readonly peakHold: PeakHold;
   private capture: Capture | null = null;
   private waitingForFrame: { frame: number; resolve: () => void } | null = null;
   private readonly takeListeners = new Set<(p: TakeProgress) => void>();
@@ -71,6 +77,7 @@ export class Recorder {
     this.maxSeconds = opts.maxSeconds ?? MAX_CAPTURE_SECONDS;
     this.clipHoldFrames = Math.round((opts.clipHoldSeconds ?? 1.5) * deps.stream.sampleRate);
     this.stopTimeoutMs = opts.stopTimeoutMs ?? 1000;
+    this.peakHold = new PeakHold(Math.round((opts.peakHoldSeconds ?? 3) * deps.stream.sampleRate));
     this.segmentation = opts.segmentation ?? null;
     this.unsubscribe = deps.stream.onChunk((c) => this.handleChunk(c));
   }
@@ -172,7 +179,8 @@ export class Recorder {
     const chunkEnd = chunk.frame + chunk.samples.length;
     if (level.clipped) this.lastClipEnd = chunkEnd;
     const clipping = this.lastClipEnd !== null && chunkEnd - this.lastClipEnd <= this.clipHoldFrames;
-    for (const cb of this.levelListeners) cb({ ...level, clipping });
+    const recentPeakDb = peakDbfs(this.peakHold.push(chunkEnd, level.peak));
+    for (const cb of this.levelListeners) cb({ ...level, clipping, recentPeakDb });
 
     const cap = this.capture;
     if (!cap) {

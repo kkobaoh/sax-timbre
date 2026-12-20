@@ -107,3 +107,13 @@
 .dot { fill: var(--mine); fill-opacity: 0.7; cursor: pointer; }
 .dotSelected { fill: var(--target); stroke: var(--ink); stroke-width: 1.5; cursor: pointer; }
 details.panel > summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; }
+.meterTight { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px dashed #f59e0b; }
+.meterHeld { position: absolute; top: -1px; bottom: -1px; width: 3px; margin-left: -1px; background: #b45309; }
+.trial { display: flex; flex-direction: column; gap: 2px; border-top: 1px solid var(--line); padding-top: 8px; }
+.trialHead { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--ink-sub); }
+.trialValue { font-size: 15px; font-variant-numeric: tabular-nums; }
+.badgeOk, .badgeWarn, .badgeNeutral { font-size: 12px; padding: 1px 8px; border-radius: 999px; }
+.badgeOk { background: #dcfce7; color: #166534; }
+.badgeWarn { background: #ffedd5; color: #9a3412; }
+.badgeNeutral { background: #f3f4f6; color: var(--ink-sub); }
+.dotTight { stroke: #ea580c; stroke-width: 2.5; }

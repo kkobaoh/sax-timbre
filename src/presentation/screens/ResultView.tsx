@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { peakDbfsOf } from '../../domain/audio/headroom.ts';
 import type { AnalysisResult } from '../../domain/model/analysis.ts';
 import { practiceNoteLabel } from '../../domain/music/noteName.ts';
 import type { WrittenNote } from '../../domain/music/note.ts';
@@ -8,7 +9,8 @@ import { LevelChart } from '../components/LevelChart.tsx';
 import { PitchChart } from '../components/PitchChart.tsx';
 import { micStatusView } from '../viewmodels/micStatus.ts';
 import { formatSeconds } from '../viewmodels/format.ts';
-import { fmt, levelOverTime, resultWarnings, statText, tuningView, type ResultData } from '../viewmodels/result.ts';
+import { recordedView } from '../viewmodels/headroom.ts';
+import { fmt, levelOverTime, resultWarnings, statText, takeHeadroomText, tuningView, type ResultData } from '../viewmodels/result.ts';
 import { formatCents } from '../viewmodels/tuner.ts';
 import styles from './Screen.module.css';
 import panel from '../components/Panel.module.css';
@@ -38,6 +40,8 @@ export function ResultView({ data: d, header, analysis, saved, onPlay, onStopPla
   const warnings = resultWarnings(d, a);
   const mic = d.mic ? micStatusView(d.mic) : null;
   const tuning = a ? tuningView(a) : null;
+  const peakDb = useMemo(() => peakDbfsOf(d.samples, 0, d.samples.length), [d.samples]);
+  const peak = recordedView(peakDb, d.clipped);
 
   const togglePlay = async () => {
     if (playing) return onStopPlayback();
@@ -137,6 +141,8 @@ export function ResultView({ data: d, header, analysis, saved, onPlay, onStopPla
               <tr><th scope="row">長さ</th><td>{formatSeconds(duration)}</td></tr>
               <tr><th scope="row">サンプルレート</th><td>{d.sampleRate} Hz</td></tr>
               <tr><th scope="row">音割れ</th><td>{d.clipped ? 'あり' : 'なし'}</td></tr>
+              <tr><th scope="row">いちばん大きい音</th><td>{peak.detail === '—' ? '—' : `${fmt(peakDb, 1)} dBFS（${peak.detail}、${peak.label}）`}</td></tr>
+              {a && <tr><th scope="row">上限までの余裕</th><td>{takeHeadroomText(a)}</td></tr>}
               <tr><th scope="row">途切れ</th><td>{d.dropouts > 0 ? `あり（${d.dropouts}回）` : 'なし'}</td></tr>
               {mic?.rows.map((m) => <tr key={m.key}><th scope="row">{m.label}</th><td>{m.text}</td></tr>)}
               {d.mic?.actual.deviceLabel && <tr><th scope="row">マイク</th><td>{d.mic.actual.deviceLabel}</td></tr>}

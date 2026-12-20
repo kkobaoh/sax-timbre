@@ -1,4 +1,5 @@
 /** 録音1件の解析（05）。純粋関数（N-07） */
+import { peakDbfsOf } from '../audio/headroom.ts';
 import { powerSpectrum } from '../dsp/fft.ts';
 import { rmsDb } from '../dsp/rms.ts';
 import { hann } from '../dsp/window.ts';
@@ -37,7 +38,7 @@ function analyzeTake(x: Float32Array, fs: number, take: Take, index: number, tar
   const steady = { start: take.start + Math.round(p.onsetTrimSec * fs), end: take.end - Math.round(p.offsetTrimSec * fs) };
   const base: TakeMetrics = {
     takeIndex: index, take, steady, f0Hz: null, harmonicsDb: Array(HARMONIC_COUNT).fill(-80), brightness: null, hnrDb: null,
-    pitchOffsetCents: null, pitchSdCents: null, levelSdDb: null, meanLevelDbfs: rmsDb(x, take.start, take.end - take.start), wrongNote: false,
+    pitchOffsetCents: null, pitchSdCents: null, levelSdDb: null, meanLevelDbfs: rmsDb(x, take.start, take.end - take.start), peakDbfs: peakDbfsOf(x, take.start, take.end), wrongNote: false,
   };
   if (steady.end - steady.start < p.minSteadySec * fs) return { ...base, excluded: 'too-short' };
 

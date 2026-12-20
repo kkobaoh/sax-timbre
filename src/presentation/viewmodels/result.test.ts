@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AnalysisResult, TakeMetrics } from '../../domain/model/analysis.ts';
 import { toMicSettings } from '../../domain/model/mic.ts';
-import { fmt, resultWarnings, statText, tuningView, type ResultData } from './result.ts';
+import { fmt, resultWarnings, statText, takeHeadroomText, tuningView, type ResultData } from './result.ts';
 
 const data: ResultData = {
   startedAt: new Date(), sampleRate: 48000, samples: new Float32Array(0), mic: toMicSettings({ echoCancellation: false, noiseSuppression: false, autoGainControl: false }),
@@ -21,6 +21,12 @@ describe('結果画面の表示', () => {
     const w = resultWarnings({ ...data, clipped: true, clippedTakes: [2] }, analysis([take(0), take(1, { wrongNote: true }), take(2)]));
     expect(w[0]).toContain('2回目に音割れ');
     expect(w[1]).toBe('2回目は、指定した音と違う高さのようです（吹き間違い）。');
+  });
+  it('上限まで余裕の少ないテイク（音割れのテイクは除く）', () => {
+    const a = analysis([take(0, { peakDbfs: -12 }), take(1, { peakDbfs: -3 }), take(2, { peakDbfs: -0.02 })]);
+    const w = resultWarnings({ ...data, clipped: true, clippedTakes: [3] }, a);
+    expect(w).toContain('2回目は上限まで6 dB未満でした（ぎりぎり）。強く吹くと割れるおそれがあります。次は少し離すと安心です。');
+    expect(takeHeadroomText(a)).toBe('1回目 12.0 dB・2回目 3.0 dB（ぎりぎり）・3回目 0.0 dB（割れ）');
   });
   it('上限で3回に満たないとき（D9）', () => {
     expect(resultWarnings({ ...data, reachedLimit: true }, analysis([take(0)]))).toEqual(['上限の60秒に達しました。1回分で解析しています。']);

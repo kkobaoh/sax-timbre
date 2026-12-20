@@ -11,6 +11,8 @@ import {
 } from '../../domain/validation/paramsRange.ts';
 import { PitchChart } from '../components/PitchChart.tsx';
 import { LevelChart } from '../components/LevelChart.tsx';
+import { TIGHT_HEADROOM_DB } from '../../domain/audio/headroom.ts';
+import { isTight, recordedView } from '../viewmodels/headroom.ts';
 import { axisRange, differsFromOfficial, VERDICT_TEXT, verdictReasons } from '../viewmodels/lab.ts';
 import { fmt, levelOverTime } from '../viewmodels/result.ts';
 import styles from './Screen.module.css';
@@ -243,6 +245,7 @@ export function LabScreen({ useCases, prefs, styles: styleList, updatePrefs, pla
           <section className={panel.panel} aria-labelledby="lab-table">
             <h2 id="lab-table" className={panel.title}>判定表</h2>
             <p className={panel.note}>採用：2日とも |Δ| &gt; 2s で同じ向き、かつ対照の差 |Δc| が |Δ| の半分未満。印「★」は正式な値での判定と違う指標。</p>
+            <HeadroomSummary takes={run.takes} />
             <div style={{ overflowX: 'auto' }}>
               <table className={panel.metricTable} aria-label="判定表">
                 <thead>
@@ -300,6 +303,19 @@ function DayCell({ d, digits }: { d: DayJudgement; digits: number }) {
   );
 }
 
+/** 上限まで余裕の少ないテイクの数（割れ・ぎりぎりは倍音の値が歪むことがある） */
+function HeadroomSummary({ takes }: { takes: LabTake[] }) {
+  const verdicts = takes.map((t) => recordedView(t.metrics.peakDbfs).verdict);
+  const clipped = verdicts.filter((v) => v === 'clipped').length;
+  const tight = verdicts.filter((v) => v === 'tight').length;
+  if (clipped + tight === 0) return <p className={panel.note} data-headroom="ok">すべてのテイクで上限まで{TIGHT_HEADROOM_DB} dB以上の余裕がありました。</p>;
+  return (
+    <p className={panel.warn} data-headroom="tight">
+      上限まで余裕の少ないテイクが{clipped + tight}件あります（割れ {clipped}件、ぎりぎり {tight}件）。歪んで倍音の値が変わっていることがあるので、テイクの値の図（オレンジの枠）で確かめてください。
+    </p>
+  );
+}
+
 function DotPlot({ takes, metric, unit, onSelect, selected }: { takes: LabTake[]; metric: string; unit: string; onSelect: (t: LabTake) => void; selected: LabTake | null }) {
   const W = 360, H = 200, top = 10, bottom = 24;
   const pts = takes.filter((t) => typeof t.values[metric] === 'number');
@@ -334,12 +350,15 @@ function DotPlot({ takes, metric, unit, onSelect, selected }: { takes: LabTake[]
           const cx = ci * groupW + 8 + subW * di + subW / 2 + (k - (group.length - 1) / 2) * step;
           const cy = y(t.values[metric] as number);
           const isSel = selected?.recordingId === t.recordingId && selected.takeIndex === t.takeIndex;
-          const label = `${t.condition === 'control' ? '対照' : t.condition.toUpperCase()}・${t.day}・${t.takeIndex + 1}回目：${(t.values[metric] as number).toFixed(2)}${unit}`;
-          const common = { role: 'button', 'aria-label': label, tabIndex: 0, onClick: () => onSelect(t), onKeyDown: (e: React.KeyboardEvent) => e.key === 'Enter' && onSelect(t), className: isSel ? panel.dotSelected : panel.dot };
+          const room = recordedView(t.metrics.peakDbfs);
+          const tight = isTight(room.verdict);
+          const label = `${t.condition === 'control' ? '対照' : t.condition.toUpperCase()}・${t.day}・${t.takeIndex + 1}回目：${(t.values[metric] as number).toFixed(2)}${unit}${tight ? `（${room.detail}、${room.label}）` : ''}`;
+          const cls = `${isSel ? panel.dotSelected : panel.dot}${tight ? ` ${panel.dotTight}` : ''}`;
+          const common = { role: 'button', 'aria-label': label, tabIndex: 0, onClick: () => onSelect(t), onKeyDown: (e: React.KeyboardEvent) => e.key === 'Enter' && onSelect(t), className: cls, 'data-tight': tight || undefined };
           return di % 2 === 0 ? <circle key={i} cx={cx} cy={cy} r={5} {...common} /> : <rect key={i} x={cx - 4.5} y={cy - 4.5} width={9} height={9} {...common} />;
         })}
       </svg>
-      <figcaption className={panel.note}>○＝{days[0] ?? ''}、□＝{days[1] ?? ''}。横線は平均、縦線は±標準偏差。点を押すとそのテイクを確認できます</figcaption>
+      <figcaption className={panel.note}>○＝{days[0] ?? ''}、□＝{days[1] ?? ''}。横線は平均、縦線は±標準偏差。オレンジの枠は上限まで余裕の少ない（ぎりぎり・割れ）テイク。点を押すとそのテイクを確認できます</figcaption>
     </figure>
   );
 }
@@ -357,6 +376,7 @@ function TakeInspector({ take, run, useCases, player, metricLabel, digits, metri
     <section className={panel.panel} aria-labelledby="lab-take">
       <h2 id="lab-take" className={panel.title}>テイクの確認：{take.day}・{take.condition === 'control' ? '対照' : take.condition.toUpperCase()}・{take.takeIndex + 1}回目</h2>
       <p>{metricLabel}：{fmt(take.values[metric], digits)}{t.excluded && `（${t.excluded === 'too-short' ? '安定区間が短すぎます' : '高さを確定できません'}）`}</p>
+      <p>いちばん大きい音：{fmt(t.peakDbfs, 1)} dBFS（{recordedView(t.peakDbfs).detail}、{recordedView(t.peakDbfs).label}）</p>
       {audio && (
         <>
           <LevelChart track={levelOverTime(audio.samples, audio.sampleRate)} duration={audio.samples.length / audio.sampleRate} />
