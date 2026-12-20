@@ -76,6 +76,7 @@ function LoadedApp({ deps, prefs, persisted, updatePrefs }: LoadedProps) {
         saved={state.saved !== null}
         onPlay={(range) => deps.player.play(rec.samples, rec.sampleRate, range)}
         onStopPlayback={() => deps.player.stop()}
+        onPlaySamples={(s, fs) => deps.player.play(s, fs)}
         onExport={() => deps.history.exportWav(rec.samples, rec.sampleRate, rec.startedAt, state.context.note)}
         onSave={session.save}
         onRetake={() => { deps.player.stop(); session.backToListening(); }}

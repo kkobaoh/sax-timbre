@@ -44,6 +44,7 @@ src/
     segmentation/   segmenter.ts
     comparison/     compare.ts, feedback.ts, target.ts, best.ts, tunerAdvice.ts
     validation/     adoption.ts（検証ラボの集計と採用判定）, paramsRange.ts
+    resynthesis/    harmonicEdit.ts（倍音を変えて聴く：録音の加工と合成。13-listen.md）
     model/          recording.ts, setting.ts, analysis.ts, params.ts（ANALYSIS_VERSION）
   application/
     ports/          Microphone.ts, CaptureStream.ts, RealtimeAnalyzer.ts, Analyzer.ts,

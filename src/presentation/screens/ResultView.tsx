@@ -3,6 +3,7 @@ import { peakDbfsOf } from '../../domain/audio/headroom.ts';
 import type { AnalysisResult } from '../../domain/model/analysis.ts';
 import { practiceNoteLabel } from '../../domain/music/noteName.ts';
 import type { WrittenNote } from '../../domain/music/note.ts';
+import { HarmonicListen } from '../components/HarmonicListen.tsx';
 import { HarmonicBalanceChart, LevelShapeChart, PeriodChart } from '../components/Charts.tsx';
 import { ConfirmDialog } from '../components/ConfirmDialog.tsx';
 import { LevelChart } from '../components/LevelChart.tsx';
@@ -22,6 +23,8 @@ type Props = {
   saved: boolean;
   onPlay: (range?: { start: number; end: number }) => Promise<void>;
   onStopPlayback: () => void;
+  /** 加工・合成した音を鳴らす（13-listen.md） */
+  onPlaySamples: (samples: Float32Array, sampleRate: number) => Promise<void>;
   onExport: () => Promise<string>;
   onSave?: () => Promise<void>;
   onRetake?: () => void;
@@ -30,7 +33,7 @@ type Props = {
 };
 
 /** 結果画面（03 §3.2。RV版：自分の録音のみ） */
-export function ResultView({ data: d, header, analysis, saved, onPlay, onStopPlayback, onExport, onSave, onRetake, onDelete, onBack }: Props) {
+export function ResultView({ data: d, header, analysis, saved, onPlay, onStopPlayback, onPlaySamples, onExport, onSave, onRetake, onDelete, onBack }: Props) {
   const [playing, setPlaying] = useState(false);
   const [takeSel, setTakeSel] = useState('all');
   const [exported, setExported] = useState<string | null>(null);
@@ -122,6 +125,8 @@ export function ResultView({ data: d, header, analysis, saved, onPlay, onStopPla
               <h2 id="result-harm" className={panel.title}>倍音のバランス</h2>
               <HarmonicBalanceChart stats={a.summary.harmonicsDb} />
             </section>
+            {/* 録音を選び直したら（日時が変われば）作り直して、スライダーを初期値に戻す */}
+            <HarmonicListen key={d.startedAt.toISOString()} analysis={a} samples={d.samples} sampleRate={d.sampleRate} onPlay={onPlaySamples} onStop={onStopPlayback} />
             <section className={panel.panel} aria-labelledby="result-period">
               <h2 id="result-period" className={panel.title}>1周期の波形</h2>
               <PeriodChart period={a.series.period} />
