@@ -59,6 +59,7 @@ export function HistoryScreen({ useCases, player, settingName, styleName, onOpen
         saved
         onPlay={(range) => player.play(opened.samples, r.sampleRate, range)}
         onStopPlayback={() => player.stop()}
+        onPlaySamples={(s, fs) => player.play(s, fs)}
         onExport={() => useCases.exportWav(opened.samples, r.sampleRate, new Date(r.createdAt), r.note)}
         onBack={() => { player.stop(); setOpened(null); }}
         onDelete={async () => {
