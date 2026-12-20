@@ -1,3 +1,4 @@
+import { judgeHeadroom, TIGHT_HEADROOM_DB } from '../../domain/audio/headroom.ts';
 /** 結果画面の表示用の変換（03 §3.2） */
 import type { AnalysisResult, Stat } from '../../domain/model/analysis.ts';
 import type { MicSettings } from '../../domain/model/mic.ts';
@@ -52,6 +53,11 @@ export function resultWarnings(d: ResultData, a: AnalysisResult | null): string[
     } else if (n === 0) {
       w.push('ロングトーンを区切れませんでした（3秒以上の音が必要です）。指標は計算していません。');
     }
+    // 音割れまではいかないが、上限まで余裕が少ないテイク（音割れは上で出しているので除く）
+    const tight = a.takes
+      .filter((t) => typeof t.peakDbfs === 'number' && judgeHeadroom(t.peakDbfs) === 'tight' && !d.clippedTakes.includes(t.takeIndex + 1))
+      .map((t) => `${t.takeIndex + 1}回目`);
+    if (tight.length) w.push(`${tight.join('・')}は上限まで${TIGHT_HEADROOM_DB} dB未満でした（ぎりぎり）。強く吹くと割れるおそれがあります。次は少し離すと安心です。`);
     const excluded = a.takes.filter((t) => t.excluded === 'too-short').length;
     if (excluded) w.push(`${excluded}回分は安定した区間が短すぎるため、平均から除きました。`);
   } else if (d.reachedLimit) {
@@ -78,4 +84,16 @@ export function tuningView(a: AnalysisResult) {
 /** 音量の時間変化（0.1秒ごと） */
 export function levelOverTime(samples: Float32Array, fs: number): { t: number; rmsDb: number }[] {
   return frameLevels(samples, fs, 0.1).map((rmsDb, i) => ({ t: i * 0.1, rmsDb }));
+}
+
+/** テイクごとの上限までの余裕。例「1回目 8.2 dB・2回目 5.1 dB（ぎりぎり）」 */
+export function takeHeadroomText(a: AnalysisResult): string {
+  const parts = a.takes
+    .filter((t) => typeof t.peakDbfs === 'number')
+    .map((t) => {
+      const v = judgeHeadroom(t.peakDbfs);
+      const mark = v === 'clipped' ? '（割れ）' : v === 'tight' ? '（ぎりぎり）' : '';
+      return `${t.takeIndex + 1}回目 ${Math.max(0, -t.peakDbfs).toFixed(1)} dB${mark}`;
+    });
+  return parts.length ? parts.join('・') : '—';
 }

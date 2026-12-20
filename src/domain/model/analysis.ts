@@ -14,6 +14,8 @@ export type TakeMetrics = {
   pitchSdCents: number | null;
   levelSdDb: number | null;
   meanLevelDbfs: number;
+  /** テイク全体（吹き始めを含む）のいちばん大きい音（dBFS）。上限（0 dBFS）までの余裕を見るため */
+  peakDbfs: number;
   /** 指定音から ±50 セント以上ずれた */
   wrongNote: boolean;
   excluded?: 'too-short' | 'pitch-undetermined';

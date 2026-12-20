@@ -2,6 +2,7 @@
  * E-21、E-22 用：検証ラボのデータを IndexedDB に直接書く（D10。解析結果は書かず、アプリに計算させる）。
  * 2日 × 条件A・B・対照 × 2録音 × 3テイク。Aと対照は同じ倍音比、Bだけ倍音の傾きを緩く（明るく）する。
  * テイクごとに倍音の傾き・ビブラートの深さ・ノイズに小さな乱れを加える（乱数の種は固定）。
+ * ピークは 0.3〜0.4（余裕あり）。1件目の3回目だけ 0.75（ぎりぎり）。
  */
 import type { Page } from '@playwright/test';
 import { concat, harmonicTone, silence } from '../../src/domain/testing/synth.ts';
@@ -21,6 +22,8 @@ export const LAB_STYLES = [
 
 const SLOPE: Record<string, number> = { 'style-a': -6, 'style-b': -4.5, 'style-c': -6 };
 const DAYS = ['2026-12-01', '2026-12-02'];
+/** 1件目の録音（1日目・A）の3回目だけ、上限まで約2.5 dB の「ぎりぎり」にする（検証ラボの印の確認用） */
+export const TIGHT_PEAK = 0.75;
 
 function rng(seed: number) {
   let s = seed;
@@ -43,7 +46,7 @@ function build(): Seed[] {
         for (let t = 0; t < 3; t++) {
           const slope = SLOPE[style.id]! + (rand() - 0.5) * 0.3;
           const tone = harmonicTone({
-            f0: F0, fs: FS, seconds: TAKE, peak: 0.4 + rand() * 0.1, fadeSec: 0.05, seed: n * 10 + t,
+            f0: F0, fs: FS, seconds: TAKE, peak: n === 1 && t === 2 ? TIGHT_PEAK : 0.3 + rand() * 0.1, fadeSec: 0.05, seed: n * 10 + t,
             amplitudesDb: Array.from({ length: 15 }, (_, h) => slope * h),
             noiseDb: -58 + rand() * 4,
             pitchVibrato: { cents: 3 + rand() * 3, hz: 5 },

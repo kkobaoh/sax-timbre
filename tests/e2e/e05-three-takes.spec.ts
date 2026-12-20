@@ -5,7 +5,7 @@ import { analyzeRecording } from '../../src/domain/metrics/analyze.ts';
 import { DEFAULT_ANALYSIS, DEFAULT_SEGMENTATION } from '../../src/domain/model/params.ts';
 import { segmentAll } from '../../src/domain/segmentation/segmenter.ts';
 import { decodeWav16 } from '../../src/infrastructure/export/wav.ts';
-import { openAndTurnOnMic } from '../support/app.ts';
+import { openAndTurnOnMic, resultValue } from '../support/app.ts';
 import { fakeMicLaunchOptions } from '../support/fakeMic.ts';
 
 /**
@@ -40,6 +40,9 @@ test('E-05 ロングトーン3回で自動停止し、指標が既知の値に�
   await page.waitForTimeout(1500);
   await page.getByRole('button', { name: '録音を始める' }).click();
   await expect(page.locator('strong[aria-label="取れた回数"]')).toHaveText('1/3', { timeout: 15_000 });
+  // 音源のピークは 0.4（約 −8 dBFS）：試し吹きの判定は「余裕あり」
+  await expect(page.getByLabel('試し吹きの判定')).toHaveAttribute('data-verdict', 'ok');
+  await expect(page.getByLabel('試し吹きの判定')).toContainText(/上限まで [78]\.\d dB/);
   // 停止を押さずに、3回目が終わると自動で結果に移る
   await expect(page.getByRole('heading', { level: 1, name: '結果' })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText(/・3回$/)).toBeVisible({ timeout: 15_000 });
@@ -52,6 +55,8 @@ test('E-05 ロングトーン3回で自動停止し、指標が既知の値に�
   expect(Math.abs((await metric(page, '音量の揺れ')) - exp.levelSdDb!.mean)).toBeLessThanOrEqual(0.5);
   expect(Math.abs(await metric(page, '高さのずれ'))).toBeLessThanOrEqual(5);
   await expect(page.getByRole('alert')).toHaveCount(0);
+  expect(await resultValue(page, 'いちばん大きい音')).toMatch(/上限まで [78]\.\d dB、余裕あり/);
+  expect(await resultValue(page, '上限までの余裕')).toMatch(/^1回目 [78]\.\d dB・2回目 [78]\.\d dB・3回目 [78]\.\d dB$/);
 
   // 保存すると履歴に出て、再読み込み後も残る（IndexedDB）
   await page.getByRole('button', { name: '保存', exact: true }).click();

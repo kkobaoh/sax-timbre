@@ -38,6 +38,17 @@ describe('Recorder：待機中', () => {
     expect(clipping.slice(0, 16).every(Boolean)).toBe(true);
     expect(clipping[16]).toBe(false);
   });
+
+  it('直近3秒でいちばん大きかった音を保持する（試し吹き用）', () => {
+    const { stream, recorder } = setup();
+    const peaks: number[] = [];
+    recorder.onLevel((l) => peaks.push(l.recentPeakDb));
+    stream.push(0.5); // 0〜0.1秒：大きな音
+    for (let i = 0; i < 30; i++) stream.push(0.1); // 0.1〜3.1秒
+    expect(peaks[0]).toBeCloseTo(20 * Math.log10(0.5), 3);
+    expect(peaks[29]).toBeCloseTo(20 * Math.log10(0.5), 3); // 3.0秒の時点ではまだ保持
+    expect(peaks[30]).toBeCloseTo(20 * Math.log10(0.1), 3); // 3.1秒で忘れる
+  });
 });
 
 describe('Recorder：収録', () => {

@@ -57,6 +57,7 @@ HNR = 10·log10(E_harm / E_noise)             （小さいほど息やノイズ�
 | ピッチの揺れ `pitchSdCents` | 同じセント値列の標準偏差（n−1） |
 | 音量の揺れ `levelSdDb` | 2,048点窓・10 ms移動のRMSをdBFSにした列の標準偏差 |
 | 平均音量 `meanLevelDbfs` | 安定区間の `10·log10(mean(x²))` |
+| ピーク `peakDbfs` | テイク全体（吹き始めを含む）の `20·log10(max|x|)`。上限までの余裕の記録用で、採用判定の指標ではない（04 §4.3） |
 | 基音 `f0Hz` | 有効フレームの中央値 |
 
 ## 5.4 録音単位の集計
@@ -89,6 +90,7 @@ type TakeMetrics = {
   pitchSdCents: number;
   levelSdDb: number;
   meanLevelDbfs: number;
+  peakDbfs: number;
   wrongNote: boolean;                           // ±50セント以上
   excluded?: 'too-short' | 'pitch-undetermined';
 };
