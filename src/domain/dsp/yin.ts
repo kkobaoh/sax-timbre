@@ -13,6 +13,14 @@ export type YinParams = {
 
 export const DEFAULT_YIN: YinParams = { minHz: 100, maxHz: 1000, threshold: 0.15 };
 
+/**
+ * 1オクターブ下の確かめ：選んだ周期の2倍の位置の谷が、選んだ谷のこの割合より深ければ2倍の周期を採る。
+ * 基音がとても弱いと、半分の周期（1オクターブ上）の谷がしきい値を下回り、最初の谷として選ばれてしまう。
+ * そのとき本当の周期の谷はずっと深い（実機の録音で 0.08〜0.2 に対して 0.001〜0.004）。
+ * 本当に1オクターブ上の音なら2倍の位置の谷も同じくらいの深さなので、採り直さない
+ */
+export const SUB_OCTAVE_RATIO = 0.2;
+
 export type YinResult = {
   hz: number;
   /** 非周期性（その谷での正規化差分の値。0に近いほど周期的） */
@@ -88,6 +96,7 @@ export function yin(x: ArrayLike<number>, fs: number, start: number, window: num
       break;
     }
   }
+  if (tau > 0) tau = subOctave(dn, tau, last);
   if (tau < 0) {
     // しきい値を下回る谷がなければ最小値（非周期性が高い推定として返す）
     tau = minLag;
@@ -100,4 +109,26 @@ export function yin(x: ArrayLike<number>, fs: number, start: number, window: num
     if (denom > 0) shift = Math.max(-1, Math.min(1, (y0 - y2) / (2 * denom)));
   }
   return { hz: fs / (tau + shift), aperiodicity: dn[tau]! };
+}
+
+/** 谷の深さを放物線で補間した値（整数の遅れと本当の周期のずれで谷が浅く見えるのを除く） */
+function dipDepth(dn: Float64Array, t: number, last: number): number {
+  if (t < 1 || t >= last) return dn[t]!;
+  const y0 = dn[t - 1]!, y1 = dn[t]!, y2 = dn[t + 1]!;
+  const denom = y0 - 2 * y1 + y2;
+  return denom > 0 ? Math.max(0, y1 - (y0 - y2) ** 2 / (8 * denom)) : y1;
+}
+
+/** 2倍の周期の近く（±8%）で最も深い谷が、tau の谷より十分に深ければそちらを返す */
+function subOctave(dn: Float64Array, tau: number, last: number): number {
+  const center = 2 * tau;
+  const r = Math.max(2, Math.round(tau * 0.08));
+  const lo = Math.max(tau + 1, center - r);
+  const hi = Math.min(last, center + r);
+  if (lo > hi) return tau;
+  let best = lo;
+  for (let t = lo + 1; t <= hi; t++) if (dn[t]! < dn[best]!) best = t;
+  // 探した範囲の端が最小なら谷ではない（まだ下り坂の途中）
+  if ((best === lo && lo > 1 && dn[lo - 1]! < dn[lo]!) || (best === hi && hi < last && dn[hi + 1]! < dn[hi]!)) return tau;
+  return dipDepth(dn, best, last) < SUB_OCTAVE_RATIO * dipDepth(dn, tau, last) ? best : tau;
 }

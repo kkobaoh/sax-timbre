@@ -2,8 +2,8 @@
  * 解析と区切りのパラメータの正式な値（05、04 §4.4）。
  * 検証ラボで決めた値をここに貼り、ANALYSIS_VERSION を上げる（12 §12.5）。
  */
-/** 版の履歴：1＝最初、2＝テイクのピーク（peakDbfs）を追加 */
-export const ANALYSIS_VERSION = 2;
+/** 版の履歴：1＝最初、2＝テイクのピーク（peakDbfs）を追加、3＝YIN の1オクターブ下の確かめ（基音が弱い音で1オクターブ上と判定していた） */
+export const ANALYSIS_VERSION = 3;
 
 export type AnalysisParams = {
   /** 吹き始めから除く秒数 */

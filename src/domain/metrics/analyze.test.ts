@@ -76,6 +76,16 @@ describe('録音の解析', () => {
     expect(r.takes.some((t) => t.wrongNote)).toBe(false);
   });
 
+  it('基音がとても弱い音（実機の録音の倍音のバランス）でも、吹き間違い・オクターブ違いにならない', () => {
+    const weak = run(threeTakes({ amplitudesDb: [-18, -1, -16, -11, -23, -19, -20, -30, -29, -26, -20, -23, -29, -23, -36], noiseDb: -50 }));
+    expect(weak.takes).toHaveLength(3);
+    for (const t of weak.takes) {
+      expect(t.wrongNote).toBe(false);
+      expect(Math.abs(t.pitchOffsetCents!)).toBeLessThan(2);
+      expect(t.pitchSdCents!).toBeLessThan(2);
+    }
+  });
+
   it('安定区間が1秒未満のテイクは平均から除く', () => {
     const x = concat(silence(1, FS), harmonicTone({ f0: F0, fs: FS, seconds: 1.5 }), silence(1, FS));
     const res = analyzeRecording({ samples: x, sampleRate: FS, takes: [{ start: FS, end: 2.5 * FS }], note: 'G4', referencePitchHz: 442, segmentation: { backgroundDb: -90, thresholdDb: -70, tooShort: [] }, computedAt: '' }, P);

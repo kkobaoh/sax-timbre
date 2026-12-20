@@ -47,6 +47,25 @@ describe('YIN', () => {
     expect(Math.abs(cents(yin(x, fs, 0, 2048)!.hz, f0))).toBeLessThan(1);
   });
 
+  // 実機の録音（真ん中のソ、基音が第2倍音より約17 dB弱い）で、6割のフレームが1オクターブ上と判定された倍音のバランス
+  const WEAK_FUNDAMENTAL_DB = [-18, -1, -16, -11, -23, -19, -20, -30, -29, -26, -20, -23, -29, -23, -36];
+
+  it.each(fsList)('基音がとても弱くても（−17 dB）1オクターブ上と判定しない（fs=%i）', (fs) => {
+    const f0 = 234.8;
+    for (const seed of [1, 2, 3]) {
+      const x = harmonicTone({ f0, fs, seconds: 0.2, amplitudesDb: WEAK_FUNDAMENTAL_DB, noiseDb: -50, seed, phases: [0, seed, 2 * seed, 0.5, 1, 1.5, 2, 2.5, 3, 0, 1, 2, 3, 4, 5] });
+      for (const start of [0, 1500, 3000]) expect(Math.abs(cents(yin(x, fs, start, 2048)!.hz, f0))).toBeLessThan(2);
+    }
+  });
+
+  it('本当に1オクターブ上の音は、そのまま1オクターブ上と判定する', () => {
+    const fs = 48000;
+    for (const f0 of [469.6, 523.3, 880]) {
+      const x = harmonicTone({ f0, fs, seconds: 0.2, amplitudesDb: [0, -4, -10, -14, -18, -22], noiseDb: -50 });
+      expect(Math.abs(cents(yin(x, fs, 0, 2048)!.hz, f0))).toBeLessThan(2);
+    }
+  });
+
   it('ノイズだけなら非周期性が高い', () => {
     const fs = 48000;
     let s = 7;
