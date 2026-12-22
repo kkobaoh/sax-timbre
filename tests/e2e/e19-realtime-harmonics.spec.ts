@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openAndTurnOnMic, savedPrefs } from '../support/app.ts';
+import { openTab, openTuner, savedPrefs } from '../support/app.ts';
 import { fakeMicLaunchOptions } from '../support/fakeMic.ts';
 
 /** E-19：既知の倍音比の音源で各棒が ±2 dB、無音で棒が消える（F-25） */
@@ -10,7 +10,7 @@ const total = KNOWN.reduce((a, d) => a + 10 ** (d / 10), 0);
 const EXPECTED = KNOWN.map((d) => Math.max(-60, d - 10 * Math.log10(total)));
 
 test('E-19 既知の倍音比の音源', async ({ page }) => {
-  await openAndTurnOnMic(page);
+  await openTuner(page);
   const bars = page.getByRole('list', { name: '倍音の大きさ' }).getByRole('listitem');
   await expect(bars).toHaveCount(15, { timeout: 8000 });
   await page.waitForTimeout(1000); // 平滑化の3フレームがそろうまで
@@ -30,6 +30,7 @@ test('E-19 既知の倍音比の音源', async ({ page }) => {
   await expect(page.getByRole('list', { name: '倍音の大きさ' })).toHaveCount(0);
   await expect.poll(async () => (await savedPrefs(page))?.showRealtimeHarmonics).toBe(false);
   await page.reload();
+  await openTab(page, 'チューナー');
   await page.getByRole('button', { name: 'マイクをオンにする' }).click();
   await expect(page.getByRole('switch', { name: '隠す' })).toBeChecked();
 });

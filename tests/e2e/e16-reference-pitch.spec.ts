@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openAndTurnOnMic, savedPrefs } from '../support/app.ts';
+import { openTab, openTuner, savedPrefs } from '../support/app.ts';
 import { fakeMicLaunchOptions } from '../support/fakeMic.ts';
 import { readTunerCents } from '../support/tuner.ts';
 
@@ -7,7 +7,7 @@ import { readTunerCents } from '../support/tuner.ts';
 test.use({ launchOptions: fakeMicLaunchOptions('sharp20.wav') });
 
 test('E-16 基準ピッチ440と442', async ({ page }) => {
-  await openAndTurnOnMic(page);
+  await openTuner(page);
   const at442 = await readTunerCents(page);
 
   await page.getByRole('button', { name: '設定' }).click();
@@ -20,6 +20,7 @@ test('E-16 基準ピッチ440と442', async ({ page }) => {
 
   await expect.poll(async () => (await savedPrefs(page))?.referencePitchHz).toBe(440);
   await page.reload();
+  await openTab(page, 'チューナー');
   await page.getByRole('button', { name: '設定' }).click();
   await expect(page.getByRole('dialog', { name: '設定' }).getByLabel('基準ピッチ（A4）')).toHaveValue('440');
   await page.getByRole('dialog', { name: '設定' }).getByRole('button', { name: '閉じる' }).click();

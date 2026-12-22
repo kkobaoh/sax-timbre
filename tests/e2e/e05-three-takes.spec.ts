@@ -5,7 +5,7 @@ import { analyzeRecording } from '../../src/domain/metrics/analyze.ts';
 import { DEFAULT_ANALYSIS, DEFAULT_SEGMENTATION } from '../../src/domain/model/params.ts';
 import { segmentAll } from '../../src/domain/segmentation/segmenter.ts';
 import { decodeWav16 } from '../../src/infrastructure/export/wav.ts';
-import { openAndTurnOnMic, resultValue } from '../support/app.ts';
+import { openAndTurnOnMic, openTab, resultValue } from '../support/app.ts';
 import { fakeMicLaunchOptions } from '../support/fakeMic.ts';
 
 /**
@@ -58,11 +58,11 @@ test('E-05 ロングトーン3回で自動停止し、指標が既知の値に�
   expect(await resultValue(page, 'いちばん大きい音')).toMatch(/上限まで [78]\.\d dB、余裕あり/);
   expect(await resultValue(page, '上限までの余裕')).toMatch(/^1回目 [78]\.\d dB・2回目 [78]\.\d dB・3回目 [78]\.\d dB$/);
 
-  // 保存すると履歴に出て、再読み込み後も残る（IndexedDB）
+  // 保存すると分析の一覧に出て、再読み込み後も残る（IndexedDB）
   await page.getByRole('button', { name: '保存', exact: true }).click();
   await expect(page.getByRole('button', { name: '保存', exact: true })).toHaveCount(0);
   await page.reload();
-  await page.getByRole('navigation').getByRole('button', { name: '履歴' }).click();
+  await openTab(page, '分析');
   const list = page.getByRole('list', { name: '保存した録音' });
   await expect(list.getByRole('listitem')).toHaveCount(1);
   await list.getByRole('listitem').first().getByRole('button').first().click();

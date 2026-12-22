@@ -2,22 +2,30 @@ import { BEATS_PER_BAR_OPTIONS, clampTempo, TEMPO_RANGE } from '../../domain/met
 import type { MetronomeState } from '../hooks/useMetronome.ts';
 import styles from './Panel.module.css';
 
+/** 拍の表示：今の拍を光らせる */
+function BeatDots({ m }: { m: MetronomeState }) {
+  const n = m.settings.beatsPerBar;
+  const current = m.running && m.beat ? m.beat.beatInBar : -1;
+  return (
+    <ol className={styles.beatDots} aria-label="拍">
+      {Array.from({ length: n }, (_, i) => (
+        // 拍子「なし」は点が1つだけなので、毎拍作り直して光り直させる
+        <li key={n === 1 ? `beat${m.count}` : i} aria-current={current === i ? 'step' : undefined} data-accent={n > 1 && i === 0 ? 'true' : undefined}>
+          <span className={styles.visuallyHidden}>{i + 1}拍目</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 /** メトロノーム（14-metronome.md、F-32） */
 export function MetronomePanel({ m }: { m: MetronomeState }) {
   const s = m.settings;
-  const dots = s.beatsPerBar > 1 ? s.beatsPerBar : 1;
-  const current = m.beat ? m.beat.beatInBar : -1;
   return (
-    <section className={styles.panel} aria-labelledby="metronome-title" data-count={m.count} data-sound={m.muted ? 'muted' : 'on'}>
+    <section className={styles.panel} aria-labelledby="metronome-title" data-count={m.count}>
       <div className={styles.titleRow}>
         <h2 id="metronome-title" className={styles.title}>メトロノーム</h2>
-        <ol className={styles.beatDots} aria-label="拍">
-          {Array.from({ length: dots }, (_, i) => (
-            <li key={i} aria-current={m.running && current === i ? 'step' : undefined} data-accent={s.beatsPerBar > 1 && i === 0 ? 'true' : undefined}>
-              <span className={styles.visuallyHidden}>{i + 1}拍目</span>
-            </li>
-          ))}
-        </ol>
+        <BeatDots m={m} />
       </div>
       <div className={styles.tempoRow}>
         <button type="button" className={styles.stepButton} aria-label="テンポを1下げる" onClick={() => m.change({ bpm: clampTempo(s.bpm - 1) })}>−</button>
@@ -28,9 +36,7 @@ export function MetronomePanel({ m }: { m: MetronomeState }) {
         <button type="button" className={styles.stepButton} aria-label="テンポを1上げる" onClick={() => m.change({ bpm: clampTempo(s.bpm + 1) })}>＋</button>
         <button type="button" className={styles.secondary} onClick={m.tap}>タップ</button>
       </div>
-      <details className={styles.metronomeMore}>
-        <summary>テンポのスライダー・拍子・音量</summary>
-        <div className={styles.metronomeMoreBody}>
+      <div className={styles.metronomeMoreBody}>
         <input
           type="range" aria-label="テンポのスライダー" min={TEMPO_RANGE.min} max={TEMPO_RANGE.max} step={1} value={s.bpm}
           onChange={(e) => m.change({ bpm: clampTempo(Number(e.target.value)) })}
@@ -56,9 +62,7 @@ export function MetronomePanel({ m }: { m: MetronomeState }) {
             ? '録音中も鳴らします。音がマイクに入ると倍音や息の成分の値が乱れるので、イヤホンで聴いてください。'
             : '録音中は音を止め、拍の表示だけ続けます（音がマイクに入ると値が乱れるため）。'}
         </p>
-        </div>
-      </details>
-      {m.running && m.muted && <p role="status" className={styles.ok}>録音中は音を止めています（表示だけ）</p>}
+      </div>
       <button type="button" className={m.running ? styles.secondary : styles.primary} onClick={() => void m.toggle()}>
         {m.running ? 'メトロノームを止める' : 'メトロノームを鳴らす'}
       </button>
@@ -66,14 +70,14 @@ export function MetronomePanel({ m }: { m: MetronomeState }) {
   );
 }
 
-/** 録音画面の外（結果・履歴）で鳴っているときの小さな帯 */
-export function MetronomeStrip({ m }: { m: MetronomeState }) {
+/** メトロノーム画面の外で鳴っているときの小さな帯。録音画面では上のほうに並べる（inline） */
+export function MetronomeStrip({ m, inline = false }: { m: MetronomeState; inline?: boolean }) {
   if (!m.running) return null;
   return (
-    <div className={styles.metronomeStrip} role="region" aria-label="鳴っているメトロノーム">
-      <span className={styles.beatDots}><span aria-hidden="true" data-on={m.count % 2 === 0 ? 'a' : 'b'} /></span>
-      <span>メトロノーム {m.settings.bpm} BPM</span>
-      <button type="button" className={styles.textButton} onClick={m.stop}>止める</button>
+    <div className={inline ? styles.metronomeInline : styles.metronomeStrip} role="region" aria-label="鳴っているメトロノーム" data-count={m.count} data-sound={m.muted ? 'muted' : 'on'}>
+      <BeatDots m={m} />
+      <span>{m.settings.bpm} BPM{m.muted && '（録音中は音なし）'}</span>
+      <button type="button" className={styles.textButton} aria-label="メトロノームを止める" onClick={m.stop}>止める</button>
     </div>
   );
 }

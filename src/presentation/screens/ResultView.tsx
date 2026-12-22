@@ -172,7 +172,7 @@ export function ResultView({ data: d, header, analysis, saved, onPlay, onStopPla
         {onSave && !saved && (
           <button type="button" className={panel.primary} disabled={analysis === 'pending'} onClick={() => void onSave()}>保存</button>
         )}
-        {saved && onSave && <p role="status" className={panel.ok}>保存しました。履歴から開けます。</p>}
+        {saved && onSave && <p role="status" className={panel.ok}>保存しました。分析の一覧から開けます。</p>}
         {onRetake && <button type="button" className={onSave && !saved ? panel.secondary : panel.primary} onClick={() => leave('retake')}>録り直す</button>}
         {onDelete && <button type="button" className={panel.secondary} onClick={() => setConfirm('delete')}>この録音を削除</button>}
       </main>

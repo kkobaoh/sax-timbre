@@ -2,10 +2,9 @@ import type { LevelReading } from '../../application/usecases/recorder.ts';
 import { MAX_CAPTURE_SECONDS } from '../../domain/model/capture.ts';
 import type { Preferences } from '../../domain/model/preferences.ts';
 import { practiceNoteLabel, practiceNoteName } from '../../domain/music/noteName.ts';
-import { HarmonicBars } from '../components/HarmonicBars.tsx';
 import { LevelMeter } from '../components/LevelMeter.tsx';
-import { MicDenied } from '../components/MicDenied.tsx';
-import { MetronomePanel } from '../components/MetronomePanel.tsx';
+import { MetronomeStrip } from '../components/MetronomePanel.tsx';
+import { MicGate } from '../components/MicGate.tsx';
 import { MicStatus } from '../components/MicStatus.tsx';
 import type { MetronomeState } from '../hooks/useMetronome.ts';
 import { Tuner } from '../components/Tuner.tsx';
@@ -25,10 +24,11 @@ type Props = {
   onStart: () => void;
   onStop: () => void;
   onCancel: () => void;
-  onOpenHistory: () => void;
+  /** 保存済みの結果を閉じて、次の録音の待機に戻る */
+  onNext: () => void;
+  onOpenAnalysis: () => void;
   onOpenSettings: () => void;
   onOpenSheet: (sheet: 'note' | 'setting' | 'style') => void;
-  onToggleHarmonics: (visible: boolean) => void;
   metronome: MetronomeState;
 };
 
@@ -61,26 +61,16 @@ export function RecordScreen(p: Props) {
           </div>
         )}
 
-        {/* 収録中は「取れた回数」を先に見せるため、メトロノームはその下に置く */}
-        {!capturing && <MetronomePanel m={p.metronome} />}
+        <MetronomeStrip m={p.metronome} inline />
 
-        {(state.kind === 'mic-off' || state.kind === 'opening') && (
-          <section className={panel.panel} aria-labelledby="mic-off-title">
-            <h2 id="mic-off-title" className={panel.title}>マイク</h2>
-            <p>録音するには、マイクをオンにしてください。自動ゲインなどの補正はオフにして開きます。</p>
-            <button type="button" className={panel.primary} onClick={p.onTurnOn} disabled={state.kind === 'opening'}>
-              {state.kind === 'opening' ? 'マイクを準備しています…' : 'マイクをオンにする'}
-            </button>
-          </section>
-        )}
+        <MicGate state={state} purpose="録音する" onTurnOn={p.onTurnOn} onOpenAnalysis={p.onOpenAnalysis} />
 
-        {state.kind === 'mic-denied' && <MicDenied onRetry={p.onTurnOn} onOpenHistory={p.onOpenHistory} />}
-
-        {state.kind === 'failed' && (
-          <section className={panel.panel} aria-labelledby="failed-title">
-            <h2 id="failed-title" className={panel.title}>マイクを開けませんでした</h2>
-            <p role="alert" className={panel.warn}>{state.message}</p>
-            <button type="button" className={panel.primary} onClick={p.onTurnOn}>もう一度試す</button>
+        {state.kind === 'result' && (
+          <section className={panel.panel} aria-labelledby="done-title">
+            <h2 id="done-title" className={panel.title}>前の録音</h2>
+            <p>{state.saved ? '保存しました。' : 'まだ保存していません。'}結果は「分析」で見られます。{!state.saved && '次の録音の前に、保存するか録り直すかを選んでください。'}</p>
+            <button type="button" className={panel.primary} onClick={p.onOpenAnalysis}>結果を見る</button>
+            {state.saved && <button type="button" className={panel.secondary} onClick={p.onNext}>次の録音をする</button>}
           </section>
         )}
 
@@ -106,10 +96,7 @@ export function RecordScreen(p: Props) {
                 <p className={panel.note}>3秒を超えると数えます。{target}回目が終わると自動で止まります。</p>
               </section>
             )}
-            {capturing && <MetronomePanel m={p.metronome} />}
-            <Tuner hz={realtime.hz} a4Hz={prefs.referencePitchHz} trace={realtime.trace} now={realtime.now} />
-            {!capturing && <HarmonicBars bars={realtime.harmonics} visible={prefs.showRealtimeHarmonics} onToggle={p.onToggleHarmonics} />}
-            {capturing && prefs.showRealtimeHarmonics && <HarmonicBars bars={realtime.harmonics} visible onToggle={p.onToggleHarmonics} />}
+            {capturing && <Tuner hz={realtime.hz} a4Hz={prefs.referencePitchHz} trace={realtime.trace} now={realtime.now} />}
             <LevelMeter level={level} />
             <MicStatus mic={state.mic} />
             {!capturing && <p className={panel.note}>約5秒のロングトーンを3回。サンプルレート {state.sampleRate} Hz</p>}

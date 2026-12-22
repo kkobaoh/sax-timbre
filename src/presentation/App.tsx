@@ -10,8 +10,10 @@ import { usePreferences, type PreferencesUseCases } from './hooks/usePreferences
 import { useRecordingSession, type RecordingUseCases } from './hooks/useRecordingSession.ts';
 import { HistoryScreen, type HistoryUseCases } from './screens/HistoryScreen.tsx';
 import { LabScreen, type LabUseCases } from './screens/LabScreen.tsx';
+import { MetronomeScreen } from './screens/MetronomeScreen.tsx';
 import { RecordScreen } from './screens/RecordScreen.tsx';
 import { ResultView } from './screens/ResultView.tsx';
+import { TunerScreen } from './screens/TunerScreen.tsx';
 import type { WrittenNote } from '../domain/music/note.ts';
 import type { Metronome } from '../application/ports/Metronome.ts';
 import styles from './App.module.css';
@@ -32,7 +34,13 @@ export type AppDependencies = {
   preferences: PreferencesUseCases;
 };
 
-type Tab = 'record' | 'history' | 'lab';
+const TABS = [
+  { id: 'tuner', label: 'チューナー' },
+  { id: 'metronome', label: 'メトロノーム' },
+  { id: 'record', label: '録音' },
+  { id: 'analysis', label: '分析' },
+] as const;
+type Tab = (typeof TABS)[number]['id'];
 
 export function App({ deps }: { deps: AppDependencies }) {
   const { prefs, persisted, update } = usePreferences(deps.preferences);
@@ -49,6 +57,7 @@ type LoadedProps = {
 
 function LoadedApp({ deps, prefs, persisted, updatePrefs }: LoadedProps) {
   const [tab, setTab] = useState<Tab>('record');
+  const [labOpen, setLabOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [sheet, setSheet] = useState<'note' | 'setting' | 'style' | null>(null);
   const library = useLibrary(deps.library);
@@ -61,11 +70,29 @@ function LoadedApp({ deps, prefs, persisted, updatePrefs }: LoadedProps) {
   const busy = state.kind === 'capturing' || state.kind === 'stopping';
   const metronome = useMetronome(deps.metronome, prefs.metronome, (m) => void updatePrefs({ metronome: m }), busy);
 
-  let recordTab;
-  if (state.kind === 'result') {
+  // 録音が終わったら、結果を分析の画面で見せる
+  const recorded = state.kind === 'result' ? state.recording : null;
+  const [shown, setShown] = useState(recorded);
+  if (recorded !== shown) {
+    setShown(recorded);
+    if (recorded) {
+      setLabOpen(false);
+      setTab('analysis');
+    }
+  }
+
+  const openTab = (t: Tab) => {
+    if (t === tab) return;
+    deps.player.stop();
+    setTab(t);
+  };
+
+  const newResult = () => {
+    if (state.kind !== 'result') return null;
     const rec = state.recording;
     const a = typeof state.analysis === 'object' ? state.analysis : null;
-    recordTab = (
+    const discard = () => { deps.player.stop(); session.backToListening(); };
+    return (
       <ResultView
         key={rec.startedAt.toISOString()}
         data={{
@@ -84,11 +111,28 @@ function LoadedApp({ deps, prefs, persisted, updatePrefs }: LoadedProps) {
         onPlaySamples={(s, fs) => deps.player.play(s, fs)}
         onExport={() => deps.history.exportWav(rec.samples, rec.sampleRate, rec.startedAt, state.context.note)}
         onSave={session.save}
-        onRetake={() => { deps.player.stop(); session.backToListening(); }}
+        onRetake={() => { discard(); setTab('record'); }}
+        onBack={discard}
       />
     );
-  } else {
-    recordTab = (
+  };
+
+  const openAnalysis = () => openTab('analysis');
+  let screen;
+  if (tab === 'tuner') {
+    screen = (
+      <TunerScreen
+        state={state} realtime={session.realtime} prefs={prefs}
+        onTurnOn={() => void session.turnOn()}
+        onOpenAnalysis={openAnalysis}
+        onOpenSettings={() => setSettingsOpen(true)}
+        onToggleHarmonics={(v) => void updatePrefs({ showRealtimeHarmonics: v })}
+      />
+    );
+  } else if (tab === 'metronome') {
+    screen = <MetronomeScreen m={metronome} />;
+  } else if (tab === 'record') {
+    screen = (
       <RecordScreen
         state={state}
         level={session.level}
@@ -100,40 +144,38 @@ function LoadedApp({ deps, prefs, persisted, updatePrefs }: LoadedProps) {
         onStart={session.start}
         onStop={() => void session.stop()}
         onCancel={session.cancel}
-        onOpenHistory={() => setTab('history')}
+        onNext={session.backToListening}
+        onOpenAnalysis={openAnalysis}
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenSheet={setSheet}
-        onToggleHarmonics={(v) => void updatePrefs({ showRealtimeHarmonics: v })}
         metronome={metronome}
       />
     );
+  } else if (state.kind === 'result') {
+    screen = newResult();
+  } else if (labOpen) {
+    screen = <LabScreen useCases={deps.lab} prefs={prefs} styles={library.styles} updatePrefs={updatePrefs} player={deps.player} onBack={() => setLabOpen(false)} />;
+  } else {
+    screen = <HistoryScreen useCases={deps.history} player={deps.player} settingName={library.settingName} styleName={library.styleName} onOpenLab={() => setLabOpen(true)} />;
   }
-
-  const screen =
-    tab === 'record' ? recordTab
-    : tab === 'history' ? (
-      <HistoryScreen useCases={deps.history} player={deps.player} settingName={library.settingName} styleName={library.styleName} onOpenLab={() => setTab('lab')} />
-    ) : (
-      <LabScreen useCases={deps.lab} prefs={prefs} styles={library.styles} updatePrefs={updatePrefs} player={deps.player} onBack={() => setTab('history')} />
-    );
 
   return (
     <>
       <div className={styles.screen}>{screen}</div>
-      {(tab !== 'record' || state.kind === 'result') && <MetronomeStrip m={metronome} />}
+      {(tab === 'tuner' || tab === 'analysis') && <MetronomeStrip m={metronome} />}
       <nav aria-label="画面の切り替え" className={styles.nav}>
-        <button type="button" aria-current={tab === 'record' ? 'page' : undefined} onClick={() => setTab('record')}>
-          録音
-        </button>
-        <button
-          type="button"
-          aria-current={tab !== 'record' ? 'page' : undefined}
-          onClick={() => { deps.player.stop(); setTab('history'); }}
-          disabled={busy}
-          title={busy ? '収録中は開けません' : undefined}
-        >
-          履歴
-        </button>
+        {TABS.map(({ id, label }) => (
+          <button
+            key={id}
+            type="button"
+            aria-current={tab === id ? 'page' : undefined}
+            onClick={() => openTab(id)}
+            disabled={busy && id !== 'record'}
+            title={busy && id !== 'record' ? '収録中は開けません' : undefined}
+          >
+            {label}
+          </button>
+        ))}
       </nav>
       {settingsOpen && (
         <SettingsSheet prefs={prefs} persisted={persisted} onChange={(p) => void updatePrefs(p)} onClose={() => setSettingsOpen(false)} />

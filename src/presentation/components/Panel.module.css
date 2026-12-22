@@ -126,19 +126,20 @@ details.panel > summary { cursor: pointer; min-height: 32px; display: flex; alig
 .listenActions { display: grid; grid-template-columns: 1fr; gap: 8px; }
 
 .beatDots { list-style: none; margin: 0; padding: 0; display: flex; gap: 8px; align-items: center; }
-.beatDots li, .beatDots span[data-on] { width: 14px; height: 14px; border-radius: 50%; background: var(--line); }
+.beatDots li { width: 14px; height: 14px; border-radius: 50%; background: var(--line); }
 .beatDots li[data-accent='true'] { width: 20px; height: 20px; }
 .beatDots li[aria-current='step'] { background: var(--mine); }
 .beatDots li[aria-current='step'][data-accent='true'] { background: var(--target); }
-.beatDots span[data-on] { background: var(--mine); }
-.beatDots span[data-on='b'] { opacity: 0.35; }
+@keyframes beatFlash { from { background: var(--mine); } to { background: var(--line); } }
+.beatDots li[aria-current='step']:only-child { animation: beatFlash 180ms ease-out forwards; }
 .visuallyHidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .tempoRow { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px minmax(0, 1.2fr); gap: 8px; align-items: center; }
 .stepButton { min-height: 48px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-size: 20px; }
 .tempoValue { display: flex; align-items: baseline; justify-content: center; gap: 4px; }
 .tempoValue .big { font-size: 32px; }
-.metronomeStrip { position: sticky; bottom: 64px; z-index: 1; display: flex; align-items: center; gap: 10px; padding: 4px 16px; background: var(--surface); border-top: 1px solid var(--line); font-size: 14px; }
-.metronomeStrip span:nth-child(2) { flex: 1; }
+.metronomeStrip, .metronomeInline { display: flex; align-items: center; gap: 10px; padding: 4px 16px; background: var(--surface); font-size: 14px; }
+.metronomeStrip { position: sticky; bottom: 64px; z-index: 1; border-top: 1px solid var(--line); }
+.metronomeInline { border: 1px solid var(--line); border-radius: 12px; }
+.metronomeStrip > span, .metronomeInline > span { flex: 1; }
 .metronomeMoreBody { display: flex; flex-direction: column; gap: 10px; }
-.metronomeMore > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-size: 14px; color: var(--mine); }
 .metronomeMoreBody input[type='range'] { width: 100%; min-height: 32px; accent-color: var(--mine); }
