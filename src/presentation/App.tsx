@@ -3,7 +3,9 @@ import type { Preferences } from '../domain/model/preferences.ts';
 import { clippedTakes } from '../domain/model/recording.ts';
 import { NoteSheet, PlayingStyleSheet, SettingSheet } from './components/SelectionSheets.tsx';
 import { SettingsSheet } from './components/SettingsSheet.tsx';
+import { MetronomeStrip } from './components/MetronomePanel.tsx';
 import { useLibrary, type LibraryUseCases } from './hooks/useLibrary.ts';
+import { useMetronome } from './hooks/useMetronome.ts';
 import { usePreferences, type PreferencesUseCases } from './hooks/usePreferences.ts';
 import { useRecordingSession, type RecordingUseCases } from './hooks/useRecordingSession.ts';
 import { HistoryScreen, type HistoryUseCases } from './screens/HistoryScreen.tsx';
@@ -11,6 +13,7 @@ import { LabScreen, type LabUseCases } from './screens/LabScreen.tsx';
 import { RecordScreen } from './screens/RecordScreen.tsx';
 import { ResultView } from './screens/ResultView.tsx';
 import type { WrittenNote } from '../domain/music/note.ts';
+import type { Metronome } from '../application/ports/Metronome.ts';
 import styles from './App.module.css';
 
 export type Player = {
@@ -25,6 +28,7 @@ export type AppDependencies = {
   history: HistoryUseCases;
   lab: LabUseCases;
   player: Player;
+  metronome: Metronome;
   preferences: PreferencesUseCases;
 };
 
@@ -55,6 +59,7 @@ function LoadedApp({ deps, prefs, persisted, updatePrefs }: LoadedProps) {
   const session = useRecordingSession(deps.recording, context);
   const { state } = session;
   const busy = state.kind === 'capturing' || state.kind === 'stopping';
+  const metronome = useMetronome(deps.metronome, prefs.metronome, (m) => void updatePrefs({ metronome: m }), busy);
 
   let recordTab;
   if (state.kind === 'result') {
@@ -99,6 +104,7 @@ function LoadedApp({ deps, prefs, persisted, updatePrefs }: LoadedProps) {
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenSheet={setSheet}
         onToggleHarmonics={(v) => void updatePrefs({ showRealtimeHarmonics: v })}
+        metronome={metronome}
       />
     );
   }
@@ -114,6 +120,7 @@ function LoadedApp({ deps, prefs, persisted, updatePrefs }: LoadedProps) {
   return (
     <>
       <div className={styles.screen}>{screen}</div>
+      {(tab !== 'record' || state.kind === 'result') && <MetronomeStrip m={metronome} />}
       <nav aria-label="画面の切り替え" className={styles.nav}>
         <button type="button" aria-current={tab === 'record' ? 'page' : undefined} onClick={() => setTab('record')}>
           録音

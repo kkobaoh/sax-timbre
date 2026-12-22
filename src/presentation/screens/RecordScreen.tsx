@@ -5,7 +5,9 @@ import { practiceNoteLabel, practiceNoteName } from '../../domain/music/noteName
 import { HarmonicBars } from '../components/HarmonicBars.tsx';
 import { LevelMeter } from '../components/LevelMeter.tsx';
 import { MicDenied } from '../components/MicDenied.tsx';
+import { MetronomePanel } from '../components/MetronomePanel.tsx';
 import { MicStatus } from '../components/MicStatus.tsx';
+import type { MetronomeState } from '../hooks/useMetronome.ts';
 import { Tuner } from '../components/Tuner.tsx';
 import type { RealtimeState, SessionState } from '../hooks/useRecordingSession.ts';
 import { formatClock } from '../viewmodels/format.ts';
@@ -27,6 +29,7 @@ type Props = {
   onOpenSettings: () => void;
   onOpenSheet: (sheet: 'note' | 'setting' | 'style') => void;
   onToggleHarmonics: (visible: boolean) => void;
+  metronome: MetronomeState;
 };
 
 /** 録音画面（03-screens.md §3.1） */
@@ -57,6 +60,9 @@ export function RecordScreen(p: Props) {
             <button type="button" aria-label={`吹き方：${p.styleName}`} onClick={() => p.onOpenSheet('style')}><span>吹き方</span><span>{p.styleName}</span></button>
           </div>
         )}
+
+        {/* 収録中は「取れた回数」を先に見せるため、メトロノームはその下に置く */}
+        {!capturing && <MetronomePanel m={p.metronome} />}
 
         {(state.kind === 'mic-off' || state.kind === 'opening') && (
           <section className={panel.panel} aria-labelledby="mic-off-title">
@@ -100,6 +106,7 @@ export function RecordScreen(p: Props) {
                 <p className={panel.note}>3秒を超えると数えます。{target}回目が終わると自動で止まります。</p>
               </section>
             )}
+            {capturing && <MetronomePanel m={p.metronome} />}
             <Tuner hz={realtime.hz} a4Hz={prefs.referencePitchHz} trace={realtime.trace} now={realtime.now} />
             {!capturing && <HarmonicBars bars={realtime.harmonics} visible={prefs.showRealtimeHarmonics} onToggle={p.onToggleHarmonics} />}
             {capturing && prefs.showRealtimeHarmonics && <HarmonicBars bars={realtime.harmonics} visible onToggle={p.onToggleHarmonics} />}

@@ -19,5 +19,6 @@
 | [11-decisions.md](11-decisions.md) | 決定事項、未決事項と提案、元仕様の曖昧な点 |
 | [12-lab.md](12-lab.md) | 検証ラボ（ブラウザ上での指標の試行錯誤） |
 | [13-listen.md](13-listen.md) | 倍音を変えて聴く（録音の加工と合成） |
+| [14-metronome.md](14-metronome.md) | メトロノーム |
 
 図（ユースケース図・システム構成図・ドメインモデル図・オブジェクト図）は [../diagrams/](../diagrams/README.md)。
