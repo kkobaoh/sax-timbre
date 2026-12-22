@@ -68,7 +68,8 @@ function LoadedApp({ deps, prefs, persisted, updatePrefs }: LoadedProps) {
   const session = useRecordingSession(deps.recording, context);
   const { state } = session;
   const busy = state.kind === 'capturing' || state.kind === 'stopping';
-  const metronome = useMetronome(deps.metronome, prefs.metronome, (m) => void updatePrefs({ metronome: m }), busy);
+  const micInUse = busy || (state.kind === 'listening' && (tab === 'tuner' || tab === 'record'));
+  const metronome = useMetronome(deps.metronome, prefs.metronome, (m) => void updatePrefs({ metronome: m }), busy, micInUse);
 
   // 録音が終わったら、結果を分析の画面で見せる
   const recorded = state.kind === 'result' ? state.recording : null;

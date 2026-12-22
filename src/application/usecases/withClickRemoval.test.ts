@@ -16,7 +16,7 @@ describe('withClickRemoval', () => {
     const got: { seq: number; frame: number; peak: number }[] = [];
     const off = stream.onChunk((c) => got.push({ seq: c.seq, frame: c.frame, peak: c.samples.reduce((a, v) => Math.max(a, Math.abs(v)), 0) }));
     const samples = new Float32Array(N);
-    samples.set(clickSamples(FS, true).map((v) => v * 0.5), 1000);
+    samples.set(clickSamples(FS, false, 'hat'), 1000);
     let seq = 0;
     const send = () => { push({ seq, frame: seq * N, samples }); seq++; };
 

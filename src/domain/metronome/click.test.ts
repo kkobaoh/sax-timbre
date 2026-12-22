@@ -5,7 +5,7 @@ import { DEFAULT_ANALYSIS, DEFAULT_SEGMENTATION } from '../model/params.ts';
 import { targetHz, WRITTEN_NOTES, type WrittenNote } from '../music/note.ts';
 import { segmentAll } from '../segmentation/segmenter.ts';
 import { concat, harmonicTone, silence } from '../testing/synth.ts';
-import { CLICK_BAND, clickBandStop, ClickRemover, clickSamples } from './click.ts';
+import { CLICK_LOW_HZ, clickRemovalFilter, ClickRemover, clickSamples } from './click.ts';
 
 const RATES = [44100, 48000];
 
@@ -29,7 +29,7 @@ function filtered(x: Float32Array, fs: number, remove = true): Float32Array {
 function withClicks(x: Float32Array, fs: number, amp: number): Float32Array {
   const y = x.slice();
   for (let b = 0; b * fs < x.length; b++) {
-    const c = clickSamples(fs, b % 4 === 0);
+    const c = clickSamples(fs, b % 4 === 0, 'hat');
     for (const [delay, g] of [[0, 1], [0.013, 0.5], [0.041, 0.25]] as const) {
       const at = Math.round((b + delay) * fs);
       for (let i = 0; i < c.length && at + i < y.length; i++) y[at + i]! += amp * g * c[i]!;
@@ -48,20 +48,30 @@ function analyze(x: Float32Array, fs: number, note: WrittenNote) {
 
 describe('クリック音の除去', () => {
   it('除く帯域は、3音とも第15倍音までと息の成分の帯域より上にある', () => {
-    for (const n of WRITTEN_NOTES) expect(targetHz(n, 442) * DEFAULT_ANALYSIS.noiseBandHigh).toBeLessThanOrEqual(CLICK_BAND.low - 250);
+    for (const n of WRITTEN_NOTES) expect(targetHz(n, 442) * DEFAULT_ANALYSIS.noiseBandHigh).toBeLessThanOrEqual(CLICK_LOW_HZ - 250);
   });
 
-  it.each(RATES)('%i Hz：帯域の中は −55 dB 以下、外は ±0.1 dB', (fs) => {
-    const h = clickBandStop(fs)!;
-    for (let f = CLICK_BAND.low; f <= CLICK_BAND.high; f += 50) expect(gainDb(h, f, fs)).toBeLessThan(-55);
-    for (let f = 0; f <= CLICK_BAND.low - 250; f += 50) expect(Math.abs(gainDb(h, f, fs))).toBeLessThan(0.1);
+  it.each(RATES)('%i Hz：取り除く高さは −55 dB 以下、その下は ±0.1 dB', (fs) => {
+    const h = clickRemovalFilter(fs)!;
+    for (let f = CLICK_LOW_HZ; f <= fs / 2; f += 50) expect(gainDb(h, f, fs)).toBeLessThan(-55);
+    for (let f = 0; f <= CLICK_LOW_HZ - 250; f += 50) expect(Math.abs(gainDb(h, f, fs))).toBeLessThan(0.1);
   });
 
   it.each(RATES)('%i Hz：強拍も弱拍も 50 dB 以上小さくなる', (fs) => {
     for (const accent of [true, false]) {
-      const x = concat(silence(0.1, fs), clickSamples(fs, accent).map((v) => v * 0.5), silence(0.1, fs));
+      const x = concat(silence(0.1, fs), clickSamples(fs, accent, 'hat').map((v) => v * 0.5), silence(0.1, fs));
       expect(measureLevel(filtered(x, fs)).peak / measureLevel(x).peak).toBeLessThan(10 ** (-50 / 20));
     }
+  });
+
+  it.each(['wood', 'hat'] as const)('%s：始めと終わりが0で（プツッと鳴らない）、強拍のほうが大きい', (sound) => {
+    const [a, n] = [clickSamples(48000, true, sound), clickSamples(48000, false, sound)];
+    for (const x of [a, n]) {
+      expect(Math.abs(x[0]!)).toBeLessThan(0.01);
+      expect(Math.abs(x.at(-1)!)).toBeLessThan(0.01);
+    }
+    expect(measureLevel(a).peak).toBeCloseTo(1, 5);
+    expect(measureLevel(n).peak).toBeLessThan(0.8);
   });
 
   it('除去しないときは、遅れるだけで値は変わらない', () => {

@@ -1,25 +1,68 @@
 /**
- * メトロノームのクリック音と、マイクに入ったクリック音の除去（14-metronome.md §14.3、§14.6）。
- * クリックの成分を、サックスの分析に使わない狭い帯域（CLICK_BAND）に収め、入力からその帯域だけを取り除く。
+ * メトロノームの音と、マイクに入ったその音の除去（14-metronome.md §14.3、§14.6）。
+ * マイクを使う場面の音は、サックスの分析に使わない高さ（CLICK_LOW_HZ 以上）だけで作り、入力からその高さを取り除く。
  */
 import { CLIP_THRESHOLD } from '../audio/level.ts';
 
-/** 取り除く帯域（Hz）。いちばん高いラ（記譜A5、A=442 で約525 Hz）の 15.5 倍＝約8,143 Hz より上に置く */
-export const CLICK_BAND = { low: 8400, high: 9600 } as const;
-/** 帯域の外側で、元の大きさに戻るまでの幅（Hz） */
+/** 音の種類。wood：木をたたいたような音（マイクを使わない場面）、hat：ハイハットのような音（マイクから取り除ける） */
+export type ClickSound = 'wood' | 'hat';
+
+/** これより上を取り除く（Hz）。いちばん高いラ（記譜A5、A=442 で約525 Hz）の 15.5 倍＝約8,143 Hz より上に置く */
+export const CLICK_LOW_HZ = 8400;
+/** 元の大きさのまま残す高さの上端から CLICK_LOW_HZ までの幅（Hz） */
 const TRANSITION_HZ = 250;
 const ATTENUATION_DB = 60;
 
-const CLICK = {
-  accent: { hz: 9300, seconds: 0.028, peak: 1 },
-  normal: { hz: 8700, seconds: 0.016, peak: 0.6 },
-} as const;
+/** 1拍分の音（最大の振幅は強拍が1） */
+export function clickSamples(fs: number, accent: boolean, sound: ClickSound): Float32Array {
+  return sound === 'wood' ? wood(fs, accent) : hat(fs, accent);
+}
 
-/** 1拍分の音。ハン窓で滑らかに立ち上げて下げ、帯域の外に成分が漏れないようにする */
-export function clickSamples(fs: number, accent: boolean): Float32Array {
-  const { hz, seconds, peak } = accent ? CLICK.accent : CLICK.normal;
-  const n = Math.round(seconds * fs);
-  return Float32Array.from({ length: n }, (_, i) => peak * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (n - 1))) * Math.sin((2 * Math.PI * hz * i) / fs));
+/** 1 ms で滑らかに立ち上がり、tau 秒ごとに 1/e に小さくなって、最後の2割で0になる */
+function envelope(i: number, n: number, fs: number, tau: number): number {
+  const attack = 0.001 * fs;
+  const rise = i < attack ? 0.5 - 0.5 * Math.cos((Math.PI * i) / attack) : 1;
+  const left = (n - 1 - i) / (0.2 * n);
+  const fall = left < 1 ? 0.5 - 0.5 * Math.cos(Math.PI * left) : 1;
+  return rise * fall * Math.exp(-i / (tau * fs));
+}
+
+function normalize(x: Float64Array, peak: number): Float32Array {
+  const max = x.reduce((a, v) => Math.max(a, Math.abs(v)), 0);
+  return Float32Array.from(x, (v) => (v / max) * peak);
+}
+
+function wood(fs: number, accent: boolean): Float32Array {
+  const hz = accent ? 1050 : 790;
+  const n = Math.round(0.09 * fs);
+  const x = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    const w = (2 * Math.PI * hz * i) / fs;
+    // 高い成分は早く消え、当たった感じだけを残す
+    x[i] = envelope(i, n, fs, 0.016) * (Math.sin(w) + 0.35 * Math.exp(-i / (0.004 * fs)) * Math.sin(2.7 * w));
+  }
+  return normalize(x, accent ? 1 : 0.7);
+}
+
+function hat(fs: number, accent: boolean): Float32Array {
+  const n = Math.round((accent ? 0.09 : 0.05) * fs);
+  // 毎回同じ音になるよう、乱数は種を決めて作る
+  let seed = 1;
+  const noise = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    noise[i] = (seed / 2 ** 31 - 1) * envelope(i, n, fs, accent ? 0.02 : 0.009);
+  }
+  // CLICK_LOW_HZ より下を取り除く（元の音 − 低い成分）
+  const h = lowPass(fs, CLICK_LOW_HZ, CLICK_LOW_HZ + 1000, 70);
+  const half = (h.length - 1) / 2;
+  const x = new Float64Array(n + 2 * half);
+  for (let i = 0; i < x.length; i++) {
+    let y = noise[i - half] ?? 0;
+    for (let k = 0; k < h.length; k++) y -= h[k]! * (noise[i - k] ?? 0);
+    x[i] = y;
+  }
+  return normalize(x, accent ? 1 : 0.6);
 }
 
 /** 第1種の0次変形ベッセル関数（カイザー窓用） */
@@ -32,20 +75,22 @@ function bessel0(x: number): number {
   return sum;
 }
 
-/** CLICK_BAND を取り除く直線位相 FIR（カイザー窓）。奇数長で左右対称。帯域を扱えないサンプルレートなら null */
-export function clickBandStop(fs: number): Float64Array | null {
-  if (fs / 2 <= CLICK_BAND.high + TRANSITION_HZ) return null;
-  const beta = 0.1102 * (ATTENUATION_DB - 8.7);
-  const half = Math.ceil((ATTENUATION_DB - 8) / (2.285 * ((2 * Math.PI * TRANSITION_HZ) / fs)) / 2);
-  // 遷移の中央を、帯域の端から外側へ幅の半分だけずらす
-  const lo = (CLICK_BAND.low - TRANSITION_HZ / 2) / fs;
-  const hi = (CLICK_BAND.high + TRANSITION_HZ / 2) / fs;
+/** pass Hz までを残し、stop Hz から上を取り除く直線位相 FIR（カイザー窓）。奇数長で左右対称 */
+function lowPass(fs: number, pass: number, stop: number, attenuationDb: number): Float64Array {
+  const beta = 0.1102 * (attenuationDb - 8.7);
+  const half = Math.ceil((attenuationDb - 8) / (2.285 * ((2 * Math.PI * (stop - pass)) / fs)) / 2);
+  const cut = (pass + stop) / 2 / fs;
   const h = new Float64Array(2 * half + 1);
   for (let k = -half; k <= half; k++) {
-    const pass = k === 0 ? 2 * (hi - lo) : (Math.sin(2 * Math.PI * hi * k) - Math.sin(2 * Math.PI * lo * k)) / (Math.PI * k);
-    h[k + half] = (k === 0 ? 1 : 0) - pass * (bessel0(beta * Math.sqrt(1 - (k / half) ** 2)) / bessel0(beta));
+    const ideal = k === 0 ? 2 * cut : Math.sin(2 * Math.PI * cut * k) / (Math.PI * k);
+    h[k + half] = ideal * (bessel0(beta * Math.sqrt(1 - (k / half) ** 2)) / bessel0(beta));
   }
   return h;
+}
+
+/** マイクの音声から hat の高さを取り除くフィルター。その高さがそもそも入らないサンプルレートなら null */
+export function clickRemovalFilter(fs: number): Float64Array | null {
+  return fs / 2 <= CLICK_LOW_HZ ? null : lowPass(fs, CLICK_LOW_HZ - TRANSITION_HZ, CLICK_LOW_HZ, ATTENUATION_DB);
 }
 
 /**
@@ -58,7 +103,7 @@ export class ClickRemover {
   private tail: Float32Array;
 
   constructor(fs: number) {
-    this.h = clickBandStop(fs);
+    this.h = clickRemovalFilter(fs);
     this.tail = new Float32Array(this.h ? this.h.length - 1 : 0);
   }
 
