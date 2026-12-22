@@ -59,8 +59,8 @@ export function MetronomePanel({ m }: { m: MetronomeState }) {
         </label>
         <p className={styles.note}>
           {s.soundWhileRecording
-            ? '録音中も鳴らします。音がマイクに入ると倍音や息の成分の値が乱れるので、イヤホンで聴いてください。'
-            : '録音中は音を止め、拍の表示だけ続けます（音がマイクに入ると値が乱れるため）。'}
+            ? '録音中も鳴らします。マイクに入ったメトロノームの音は、録音とチューナーから自動で取り除きます。'
+            : '録音中は音を止め、拍の表示だけ続けます。'}
         </p>
       </div>
       <button type="button" className={m.running ? styles.secondary : styles.primary} onClick={() => void m.toggle()}>
