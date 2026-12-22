@@ -57,6 +57,7 @@ type Preferences = {
   targetFactor: number;                           // 初期値 0.9
   labParams: { analysis: AnalysisParams; segmentation: SegmentationParams } | null;  // 検証ラボで試している値
   labAssignment: { note: WrittenNote; a: string; b: string; control: string } | null; // 吹き方IDの割り当て
+  metronome: { bpm: number; beatsPerBar: number; volume: number; soundWhileRecording: boolean }; // 初期値 60・4・0.6・false（14-metronome.md）
 };
 ```
 `AnalysisResult` は [05 §5.7](05-analysis.md)。

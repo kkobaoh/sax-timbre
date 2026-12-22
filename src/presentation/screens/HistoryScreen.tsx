@@ -24,7 +24,7 @@ type Props = {
 
 type Opened = { recording: Recording; samples: Float32Array; analysis: AnalysisResult | 'pending' | 'failed' };
 
-/** 履歴画面（03 §3.3） */
+/** 分析画面の一覧（03 §3.4）。保存した録音を開いて結果を見る */
 export function HistoryScreen({ useCases, player, settingName, styleName, onOpenLab }: Props) {
   const [filter, setFilter] = useState<WrittenNote | 'all'>('all');
   const [items, setItems] = useState<Recording[] | null>(null);
@@ -74,10 +74,11 @@ export function HistoryScreen({ useCases, player, settingName, styleName, onOpen
   return (
     <>
       <header className={styles.header}>
-        <h1>履歴</h1>
+        <h1>分析</h1>
         <button type="button" className={panel.textButton} onClick={onOpenLab}>検証ラボ</button>
       </header>
       <main className={styles.main}>
+        <h2 className={panel.title}>保存した録音</h2>
         <div className={panel.field}>
           <label htmlFor="hist-note">音で絞り込む</label>
           <select id="hist-note" value={filter} onChange={(e) => setFilter(e.target.value as WrittenNote | 'all')}>

@@ -1,7 +1,8 @@
 import { expect, type Page } from '@playwright/test';
+import { openTab } from './app.ts';
 
 export async function openLab(page: Page): Promise<void> {
-  await page.getByRole('navigation').getByRole('button', { name: '履歴' }).click();
+  await openTab(page, '分析');
   await page.getByRole('button', { name: '検証ラボ' }).click();
   await expect(page.getByRole('heading', { level: 1, name: '検証ラボ' })).toBeVisible();
 }

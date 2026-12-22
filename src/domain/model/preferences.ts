@@ -1,3 +1,4 @@
+import { DEFAULT_METRONOME, normalizeMetronome, type MetronomeSettings } from '../metronome/metronome.ts';
 import type { WrittenNote } from '../music/note.ts';
 import type { AnalysisParams, SegmentationParams } from './params.ts';
 
@@ -15,6 +16,8 @@ export type Preferences = {
   labParams: { analysis: AnalysisParams; segmentation: SegmentationParams } | null;
   /** 検証ラボでの吹き方の割り当て */
   labAssignment: { note: WrittenNote; a: string | null; b: string | null; control: string | null } | null;
+  /** メトロノーム（14-metronome.md） */
+  metronome: MetronomeSettings;
 };
 
 export const REFERENCE_PITCH_RANGE = { min: 438, max: 445 } as const;
@@ -29,6 +32,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   targetFactor: 0.9,
   labParams: null,
   labAssignment: null,
+  metronome: DEFAULT_METRONOME,
 };
 
 export function isValidReferencePitch(hz: number): boolean {
@@ -39,5 +43,6 @@ export function isValidReferencePitch(hz: number): boolean {
 export function withDefaults(stored: Partial<Preferences> | undefined): Preferences {
   const p = { ...DEFAULT_PREFERENCES, ...(stored ?? {}) };
   if (!isValidReferencePitch(p.referencePitchHz)) p.referencePitchHz = DEFAULT_PREFERENCES.referencePitchHz;
+  p.metronome = normalizeMetronome(p.metronome);
   return p;
 }

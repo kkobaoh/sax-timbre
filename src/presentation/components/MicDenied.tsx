@@ -1,7 +1,7 @@
 import styles from './Panel.module.css';
 
 /** マイクを拒否されたとき（E-03、モックアップ「マイク拒否」） */
-export function MicDenied({ onRetry, onOpenHistory }: { onRetry: () => void; onOpenHistory: () => void }) {
+export function MicDenied({ onRetry, onOpenAnalysis }: { onRetry: () => void; onOpenAnalysis: () => void }) {
   return (
     <>
       <section className={`${styles.panel} ${styles.deniedPanel}`} aria-labelledby="denied-title">
@@ -20,7 +20,7 @@ export function MicDenied({ onRetry, onOpenHistory }: { onRetry: () => void; onO
         </p>
         <div className={styles.historyLink}>
           <span>保存済みの録音は、マイクなしで見られます</span>
-          <button type="button" className={styles.secondary} onClick={onOpenHistory}>履歴を開く</button>
+          <button type="button" className={styles.secondary} onClick={onOpenAnalysis}>分析を開く</button>
         </div>
       </section>
     </>

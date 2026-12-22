@@ -11,6 +11,7 @@ import { labRecordings, runLabAnalysis } from '../application/usecases/runLabAna
 import { ANALYSIS_VERSION, DEFAULT_SEGMENTATION } from '../domain/model/params.ts';
 import { fromPcm16 } from '../domain/model/recording.ts';
 import { localDay } from '../domain/validation/adoption.ts';
+import { WebAudioMetronome } from '../infrastructure/audio/WebAudioMetronome.ts';
 import { WebAudioPlayer } from '../infrastructure/audio/WebAudioPlayer.ts';
 import { WebMicrophone } from '../infrastructure/audio/WebMicrophone.ts';
 import { DownloadWavExporter } from '../infrastructure/export/DownloadWavExporter.ts';
@@ -91,6 +92,7 @@ export function composeApp(): AppDependencies {
       },
     },
     player,
+    metronome: new WebAudioMetronome(),
     preferences: {
       load: () => prefsStore.load(),
       update: (current, patch) => updatePreferences(prefsStore, current, patch),

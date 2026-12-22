@@ -133,7 +133,7 @@ export function LabScreen({ useCases, prefs, styles: styleList, updatePrefs, pla
     <>
       <header className={styles.header}>
         <h1>検証ラボ</h1>
-        <button type="button" className={panel.textButton} onClick={onBack}>履歴に戻る</button>
+        <button type="button" className={panel.textButton} onClick={onBack}>分析に戻る</button>
       </header>
       <main className={styles.main}>
         <section className={panel.panel} aria-labelledby="lab-target">
