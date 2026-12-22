@@ -66,6 +66,15 @@ describe('YIN', () => {
     }
   });
 
+  it.each(fsList)('雑音がほとんどない高い音でも、1オクターブ下と判定しない（fs=%i）', (fs) => {
+    for (let f0 = 500; f0 <= 560; f0 += 1.3) {
+      for (const noiseDb of [undefined, -90, -70]) {
+        const x = harmonicTone({ f0, fs, seconds: 0.2, amplitudesDb: Array.from({ length: 15 }, (_, i) => -3 * i), noiseDb });
+        expect(Math.abs(cents(yin(x, fs, 0, 2048)!.hz, f0))).toBeLessThan(3);
+      }
+    }
+  });
+
   it('ノイズだけなら非周期性が高い', () => {
     const fs = 48000;
     let s = 7;

@@ -20,6 +20,11 @@ export const DEFAULT_YIN: YinParams = { minHz: 100, maxHz: 1000, threshold: 0.15
  * 本当に1オクターブ上の音なら2倍の位置の谷も同じくらいの深さなので、採り直さない
  */
 export const SUB_OCTAVE_RATIO = 0.2;
+/**
+ * 選んだ谷がこれより深ければ、すでに周期として確かなので確かめない。
+ * 雑音の少ない音では谷がどれもほぼ0になり、わずかな差の比で1オクターブ下を採ってしまうため
+ */
+export const SUB_OCTAVE_MIN_DEPTH = 0.02;
 
 export type YinResult = {
   hz: number;
@@ -121,6 +126,8 @@ function dipDepth(dn: Float64Array, t: number, last: number): number {
 
 /** 2倍の周期の近く（±8%）で最も深い谷が、tau の谷より十分に深ければそちらを返す */
 function subOctave(dn: Float64Array, tau: number, last: number): number {
+  const chosen = dipDepth(dn, tau, last);
+  if (chosen < SUB_OCTAVE_MIN_DEPTH) return tau;
   const center = 2 * tau;
   const r = Math.max(2, Math.round(tau * 0.08));
   const lo = Math.max(tau + 1, center - r);
@@ -130,5 +137,5 @@ function subOctave(dn: Float64Array, tau: number, last: number): number {
   for (let t = lo + 1; t <= hi; t++) if (dn[t]! < dn[best]!) best = t;
   // 探した範囲の端が最小なら谷ではない（まだ下り坂の途中）
   if ((best === lo && lo > 1 && dn[lo - 1]! < dn[lo]!) || (best === hi && hi < last && dn[hi + 1]! < dn[hi]!)) return tau;
-  return dipDepth(dn, best, last) < SUB_OCTAVE_RATIO * dipDepth(dn, tau, last) ? best : tau;
+  return dipDepth(dn, best, last) < SUB_OCTAVE_RATIO * chosen ? best : tau;
 }

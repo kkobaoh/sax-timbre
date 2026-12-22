@@ -59,8 +59,8 @@ export function MetronomePanel({ m }: { m: MetronomeState }) {
         </label>
         <p className={styles.note}>
           {s.soundWhileRecording
-            ? '録音中も鳴らします。マイクに入ったメトロノームの音は、録音とチューナーから自動で取り除きます。'
-            : '録音中は音を止め、拍の表示だけ続けます。'}
+            ? '録音中も鳴らします。マイクに入ったメトロノームの音は、録音とチューナーから自動で取り除きます。取り除けるように、チューナーと録音の画面では高い音に変わります。'
+            : '録音中は音を止め、拍の表示だけ続けます。マイクがオンのとき、チューナーと録音の画面では高い音に変わります。'}
         </p>
       </div>
       <button type="button" className={m.running ? styles.secondary : styles.primary} onClick={() => void m.toggle()}>
@@ -74,7 +74,7 @@ export function MetronomePanel({ m }: { m: MetronomeState }) {
 export function MetronomeStrip({ m, inline = false }: { m: MetronomeState; inline?: boolean }) {
   if (!m.running) return null;
   return (
-    <div className={inline ? styles.metronomeInline : styles.metronomeStrip} role="region" aria-label="鳴っているメトロノーム" data-count={m.count} data-sound={m.muted ? 'muted' : 'on'}>
+    <div className={inline ? styles.metronomeInline : styles.metronomeStrip} role="region" aria-label="鳴っているメトロノーム" data-count={m.count} data-sound={m.muted ? 'muted' : 'on'} data-click={m.sound}>
       <BeatDots m={m} />
       <span>{m.settings.bpm} BPM{m.muted && '（録音中は音なし）'}</span>
       <button type="button" className={styles.textButton} aria-label="メトロノームを止める" onClick={m.stop}>止める</button>
