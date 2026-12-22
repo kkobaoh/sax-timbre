@@ -1,5 +1,6 @@
 import type { Metronome } from '../../application/ports/Metronome.ts';
 import type { Unsubscribe } from '../../application/ports/Microphone.ts';
+import { clickSamples } from '../../domain/metronome/click.ts';
 import { BeatClock, type Beat, type MetronomeSettings } from '../../domain/metronome/metronome.ts';
 
 /** 予約を確かめる間隔と、どれだけ先まで予約するか（14 §14.3） */
@@ -7,7 +8,6 @@ const TICK_MS = 25;
 const LOOKAHEAD_SEC = 0.12;
 /** 始めの拍までの余裕（予約が間に合うように） */
 const START_DELAY_SEC = 0.06;
-const CLICK_SEC = 0.04;
 
 /**
  * Web Audio で拍を鳴らす。JavaScript のタイマーは拍の予約にだけ使い、
@@ -20,6 +20,7 @@ export class WebAudioMetronome implements Metronome {
   private timer: ReturnType<typeof setInterval> | null = null;
   private settings: MetronomeSettings | null = null;
   private muted = false;
+  private clicks: { accent?: AudioBuffer; normal?: AudioBuffer } = {};
   private visualTimers = new Set<ReturnType<typeof setTimeout>>();
   private listeners = new Set<(b: Beat) => void>();
 
@@ -67,6 +68,10 @@ export class WebAudioMetronome implements Metronome {
     return () => this.listeners.delete(cb);
   }
 
+  isAudible(): boolean {
+    return this.clock !== null && !this.muted && (this.settings?.volume ?? 0) > 0;
+  }
+
   private applyGain(): void {
     if (!this.master || !this.context || !this.settings) return;
     // 音量は耳の感じ方に近づけるため2乗にする
@@ -91,15 +96,17 @@ export class WebAudioMetronome implements Metronome {
   }
 
   private click(ctx: AudioContext, out: AudioNode, beat: Beat): void {
-    const time = Math.max(beat.time, ctx.currentTime);
-    const osc = ctx.createOscillator();
-    osc.frequency.value = beat.accent ? 1500 : 1000;
-    const env = ctx.createGain();
-    env.gain.setValueAtTime(0, time);
-    env.gain.linearRampToValueAtTime(beat.accent ? 1 : 0.7, time + 0.002);
-    env.gain.exponentialRampToValueAtTime(0.001, time + CLICK_SEC);
-    osc.connect(env).connect(out);
-    osc.start(time);
-    osc.stop(time + CLICK_SEC + 0.01);
+    const key = beat.accent ? 'accent' : 'normal';
+    let buffer = this.clicks[key];
+    if (!buffer) {
+      const samples = clickSamples(ctx.sampleRate, beat.accent);
+      buffer = ctx.createBuffer(1, samples.length, ctx.sampleRate);
+      buffer.getChannelData(0).set(samples);
+      this.clicks[key] = buffer;
+    }
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(out);
+    source.start(Math.max(beat.time, ctx.currentTime));
   }
 }

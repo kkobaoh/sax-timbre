@@ -10,6 +10,8 @@ export interface Metronome {
   update(settings: MetronomeSettings): void;
   /** 音だけ止める（拍は数え続ける）。収録中に使う */
   setMuted(muted: boolean): void;
+  /** 今、音が出ているか（マイクの音声からの除去に使う） */
+  isAudible(): boolean;
   /** 拍の音が聞こえる時刻に呼ばれる（表示用） */
   onBeat(cb: (beat: Beat) => void): Unsubscribe;
 }

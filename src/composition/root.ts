@@ -8,6 +8,7 @@ import { updatePreferences } from '../application/usecases/preferences.ts';
 import { Recorder } from '../application/usecases/recorder.ts';
 import { analysisFor, analyzeCapture, loadRecording, saveRecording } from '../application/usecases/recordings.ts';
 import { labRecordings, runLabAnalysis } from '../application/usecases/runLabAnalysis.ts';
+import { withClickRemoval } from '../application/usecases/withClickRemoval.ts';
 import { ANALYSIS_VERSION, DEFAULT_SEGMENTATION } from '../domain/model/params.ts';
 import { fromPcm16 } from '../domain/model/recording.ts';
 import { localDay } from '../domain/validation/adoption.ts';
@@ -28,6 +29,7 @@ export const APP_VERSION = '0.1.0';
 
 export function composeApp(): AppDependencies {
   const microphone = new WebMicrophone();
+  const metronome = new WebAudioMetronome();
   const player = new WebAudioPlayer();
   const exporter = new DownloadWavExporter();
   const clock = new SystemClock();
@@ -43,7 +45,11 @@ export function composeApp(): AppDependencies {
 
   return {
     recording: {
-      openMicrophone: () => openMicrophone(microphone),
+      openMicrophone: async () => {
+        const r = await openMicrophone(microphone);
+        if (r.kind !== 'opened') return r;
+        return { ...r, mic: { ...r.mic, stream: withClickRemoval(r.mic.stream, () => metronome.isAudible()) } };
+      },
       closeMicrophone: () => microphone.close(),
       createRecorder: (mic) => new Recorder({ stream: mic.stream, settings: mic.settings, clock, timer }, { segmentation: DEFAULT_SEGMENTATION }),
       subscribeRealtime: (mic, cb) => {
@@ -92,7 +98,7 @@ export function composeApp(): AppDependencies {
       },
     },
     player,
-    metronome: new WebAudioMetronome(),
+    metronome,
     preferences: {
       load: () => prefsStore.load(),
       update: (current, patch) => updatePreferences(prefsStore, current, patch),
