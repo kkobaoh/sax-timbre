@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Metronome } from '../../application/ports/Metronome.ts';
-import type { ClickSound } from '../../domain/metronome/click.ts';
 import { TapTempo, type Beat, type MetronomeSettings } from '../../domain/metronome/metronome.ts';
 
 export type MetronomeState = {
@@ -11,8 +10,6 @@ export type MetronomeState = {
   count: number;
   /** 収録中で音を止めている */
   muted: boolean;
-  /** 今の音の種類。マイクの音を使う場面では、取り除ける音にする */
-  sound: ClickSound;
   settings: MetronomeSettings;
   toggle: () => Promise<void>;
   stop: () => void;
@@ -21,11 +18,10 @@ export type MetronomeState = {
 };
 
 /** メトロノーム（14-metronome.md）。画面を切り替えても鳴り続けるよう、App で1つだけ持つ */
-export function useMetronome(metronome: Metronome, settings: MetronomeSettings, save: (s: MetronomeSettings) => void, capturing: boolean, micInUse: boolean): MetronomeState {
+export function useMetronome(metronome: Metronome, settings: MetronomeSettings, save: (s: MetronomeSettings) => void, capturing: boolean): MetronomeState {
   const [running, setRunning] = useState(false);
   const [beat, setBeat] = useState<Beat | null>(null);
   const [count, setCount] = useState(0);
-  const sound: ClickSound = micInUse ? 'shaker' : 'wood';
   const muted = capturing && !settings.soundWhileRecording;
 
   useEffect(
@@ -42,9 +38,6 @@ export function useMetronome(metronome: Metronome, settings: MetronomeSettings, 
   useEffect(() => {
     metronome.setMuted(muted);
   }, [metronome, muted]);
-  useEffect(() => {
-    metronome.setSound(sound);
-  }, [metronome, sound]);
   useEffect(() => () => metronome.stop(), [metronome]);
 
   const stop = useCallback(() => {
@@ -71,5 +64,5 @@ export function useMetronome(metronome: Metronome, settings: MetronomeSettings, 
 
   const change = useCallback((patch: Partial<MetronomeSettings>) => save({ ...settings, ...patch }), [save, settings]);
 
-  return { running, beat, count, muted, sound, settings, toggle, stop, tap, change };
+  return { running, beat, count, muted, settings, toggle, stop, tap, change };
 }

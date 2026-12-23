@@ -58,12 +58,7 @@ test('E-26 メトロノームの音を録音とチューナーから取り除く
 
   await openTab(page, 'メトロノーム');
   await page.getByRole('button', { name: 'メトロノームを鳴らす' }).click();
-  // マイクを使わない画面では木の音、チューナーでは取り除ける音
-  const strip = page.getByRole('region', { name: '鳴っているメトロノーム' });
-  await openTab(page, '分析');
-  await expect(strip).toHaveAttribute('data-click', 'wood');
   await openTab(page, 'チューナー');
-  await expect(strip).toHaveAttribute('data-click', 'shaker');
   expect(Math.abs(await readTunerCents(page))).toBeLessThanOrEqual(3);
   const on = await recordAndExport(page);
   expect(off.click - on.click).toBeGreaterThan(30);

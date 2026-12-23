@@ -30,7 +30,7 @@ export const KNOWN_HARMONICS_DB = [0, -3, -8, -12, -6, -20, -25, -15, -30, -35, 
 /** 0.5秒ごとのクリック（スマホのスピーカーからマイクに入った音の代わり） */
 const withClicks = (x: Float32Array): Float32Array => {
   const y = x.slice();
-  const click = clickSamples(FS, true, 'shaker');
+  const click = clickSamples(FS, true);
   for (let at = 0; at + click.length < y.length; at += FS / 2) click.forEach((v, i) => { y[at + i]! += 0.2 * v; });
   return y;
 };
