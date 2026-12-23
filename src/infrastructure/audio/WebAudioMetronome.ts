@@ -1,6 +1,6 @@
 import type { Metronome } from '../../application/ports/Metronome.ts';
 import type { Unsubscribe } from '../../application/ports/Microphone.ts';
-import { clickSamples, type ClickSound } from '../../domain/metronome/click.ts';
+import { clickSamples } from '../../domain/metronome/click.ts';
 import { BeatClock, type Beat, type MetronomeSettings } from '../../domain/metronome/metronome.ts';
 
 /** 予約を確かめる間隔と、どれだけ先まで予約するか（14 §14.3） */
@@ -20,8 +20,7 @@ export class WebAudioMetronome implements Metronome {
   private timer: ReturnType<typeof setInterval> | null = null;
   private settings: MetronomeSettings | null = null;
   private muted = false;
-  private sound: ClickSound = 'wood';
-  private clicks = new Map<string, AudioBuffer>();
+  private clicks: { accent?: AudioBuffer; normal?: AudioBuffer } = {};
   private visualTimers = new Set<ReturnType<typeof setTimeout>>();
   private listeners = new Set<(b: Beat) => void>();
 
@@ -69,10 +68,6 @@ export class WebAudioMetronome implements Metronome {
     return () => this.listeners.delete(cb);
   }
 
-  setSound(sound: ClickSound): void {
-    this.sound = sound;
-  }
-
   isAudible(): boolean {
     return this.clock !== null && !this.muted && (this.settings?.volume ?? 0) > 0;
   }
@@ -101,13 +96,13 @@ export class WebAudioMetronome implements Metronome {
   }
 
   private click(ctx: AudioContext, out: AudioNode, beat: Beat): void {
-    const key = `${this.sound}:${beat.accent}`;
-    let buffer = this.clicks.get(key);
+    const key = beat.accent ? 'accent' : 'normal';
+    let buffer = this.clicks[key];
     if (!buffer) {
-      const samples = clickSamples(ctx.sampleRate, beat.accent, this.sound);
+      const samples = clickSamples(ctx.sampleRate, beat.accent);
       buffer = ctx.createBuffer(1, samples.length, ctx.sampleRate);
       buffer.getChannelData(0).set(samples);
-      this.clicks.set(key, buffer);
+      this.clicks[key] = buffer;
     }
     const source = ctx.createBufferSource();
     source.buffer = buffer;

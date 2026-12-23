@@ -1,22 +1,14 @@
 /**
  * メトロノームの音と、マイクに入ったその音の除去（14-metronome.md §14.3、§14.6）。
- * マイクを使う場面の音は、サックスの分析に使わない高さ（CLICK_LOW_HZ 以上）だけで作り、入力からその高さを取り除く。
+ * 音は、サックスの分析に使わない高さ（CLICK_LOW_HZ 以上）だけで作り、入力からその高さを取り除く。
  */
 import { CLIP_THRESHOLD } from '../audio/level.ts';
-
-/** 音の種類。wood：木をたたいたような音（マイクを使わない場面）、shaker：シェイカーのような音（マイクから取り除ける） */
-export type ClickSound = 'wood' | 'shaker';
 
 /** これより上を取り除く（Hz）。いちばん高いラ（記譜A5、A=442 で約525 Hz）の 15.5 倍＝約8,143 Hz より上に置く */
 export const CLICK_LOW_HZ = 8400;
 /** 元の大きさのまま残す高さの上端から CLICK_LOW_HZ までの幅（Hz） */
 const TRANSITION_HZ = 250;
 const ATTENUATION_DB = 60;
-
-/** 1拍分の音（振幅は最大1） */
-export function clickSamples(fs: number, accent: boolean, sound: ClickSound): Float32Array {
-  return sound === 'wood' ? wood(fs, accent) : shaker(fs, accent);
-}
 
 /** attack 秒で滑らかに立ち上がり、そこから tau 秒ごとに 1/e に小さくなって、最後の25%で0になる */
 function envelope(i: number, n: number, fs: number, attackSec: number, tau: number): number {
@@ -31,20 +23,8 @@ function normalize(x: Float64Array, peak: number): Float32Array {
   return Float32Array.from(x, (v) => (v / max) * peak);
 }
 
-function wood(fs: number, accent: boolean): Float32Array {
-  const hz = accent ? 1050 : 790;
-  const n = Math.round(0.09 * fs);
-  const x = new Float64Array(n);
-  for (let i = 0; i < n; i++) {
-    const w = (2 * Math.PI * hz * i) / fs;
-    // 高い成分は早く消え、当たった感じだけを残す
-    x[i] = envelope(i, n, fs, 0.001, 0.016) * (Math.sin(w) + 0.35 * Math.exp(-i / (0.004 * fs)) * Math.sin(2.7 * w));
-  }
-  return normalize(x, accent ? 1 : 0.7);
-}
-
-/** やわらかい「シャッ」：雑音をゆっくり立ち上げ、上のほうの高さほど弱くして角を取る */
-function shaker(fs: number, accent: boolean): Float32Array {
+/** 1拍分の音（振幅は最大1）。シェイカーのようなやわらかい「シャッ」：雑音をゆっくり立ち上げ、上のほうの高さほど弱くして角を取る */
+export function clickSamples(fs: number, accent: boolean): Float32Array {
   const n = Math.round((accent ? 0.12 : 0.08) * fs);
   const soft = 1 - Math.exp((Math.log(1 - 0.35) * 48000) / fs); // 48 kHz で 0.35 にあたる丸め方
   // 毎回同じ音になるよう、乱数は種を決めて作る
@@ -91,7 +71,7 @@ function lowPass(fs: number, pass: number, stop: number, attenuationDb: number):
   return h;
 }
 
-/** マイクの音声から shaker の高さを取り除くフィルター。その高さがそもそも入らないサンプルレートなら null */
+/** マイクの音声からメトロノームの音の高さを取り除くフィルター。その高さがそもそも入らないサンプルレートなら null */
 export function clickRemovalFilter(fs: number): Float64Array | null {
   return fs / 2 <= CLICK_LOW_HZ ? null : lowPass(fs, CLICK_LOW_HZ - TRANSITION_HZ, CLICK_LOW_HZ, ATTENUATION_DB);
 }
