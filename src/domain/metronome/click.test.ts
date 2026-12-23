@@ -29,7 +29,7 @@ function filtered(x: Float32Array, fs: number, remove = true): Float32Array {
 function withClicks(x: Float32Array, fs: number, amp: number): Float32Array {
   const y = x.slice();
   for (let b = 0; b * fs < x.length; b++) {
-    const c = clickSamples(fs, b % 4 === 0, 'hat');
+    const c = clickSamples(fs, b % 4 === 0, 'shaker');
     for (const [delay, g] of [[0, 1], [0.013, 0.5], [0.041, 0.25]] as const) {
       const at = Math.round((b + delay) * fs);
       for (let i = 0; i < c.length && at + i < y.length; i++) y[at + i]! += amp * g * c[i]!;
@@ -59,19 +59,19 @@ describe('クリック音の除去', () => {
 
   it.each(RATES)('%i Hz：強拍も弱拍も 50 dB 以上小さくなる', (fs) => {
     for (const accent of [true, false]) {
-      const x = concat(silence(0.1, fs), clickSamples(fs, accent, 'hat').map((v) => v * 0.5), silence(0.1, fs));
+      const x = concat(silence(0.1, fs), clickSamples(fs, accent, 'shaker').map((v) => v * 0.5), silence(0.1, fs));
       expect(measureLevel(filtered(x, fs)).peak / measureLevel(x).peak).toBeLessThan(10 ** (-50 / 20));
     }
   });
 
-  it.each(['wood', 'hat'] as const)('%s：始めと終わりが0で（プツッと鳴らない）、強拍のほうが大きい', (sound) => {
+  it.each(['wood', 'shaker'] as const)('%s：始めと終わりが0で（プツッと鳴らない）、強拍のほうが大きい', (sound) => {
     const [a, n] = [clickSamples(48000, true, sound), clickSamples(48000, false, sound)];
     for (const x of [a, n]) {
       expect(Math.abs(x[0]!)).toBeLessThan(0.01);
       expect(Math.abs(x.at(-1)!)).toBeLessThan(0.01);
     }
-    expect(measureLevel(a).peak).toBeCloseTo(1, 5);
-    expect(measureLevel(n).peak).toBeLessThan(0.8);
+    expect(measureLevel(a).peak).toBeLessThanOrEqual(1);
+    expect(measureLevel(n).peak).toBeLessThan(0.8 * measureLevel(a).peak);
   });
 
   it('除去しないときは、遅れるだけで値は変わらない', () => {

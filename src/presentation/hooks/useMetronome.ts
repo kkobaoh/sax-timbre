@@ -25,7 +25,7 @@ export function useMetronome(metronome: Metronome, settings: MetronomeSettings, 
   const [running, setRunning] = useState(false);
   const [beat, setBeat] = useState<Beat | null>(null);
   const [count, setCount] = useState(0);
-  const sound: ClickSound = micInUse ? 'hat' : 'wood';
+  const sound: ClickSound = micInUse ? 'shaker' : 'wood';
   const muted = capturing && !settings.soundWhileRecording;
 
   useEffect(
