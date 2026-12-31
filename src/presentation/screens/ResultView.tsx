@@ -10,6 +10,7 @@ import { LevelChart } from '../components/LevelChart.tsx';
 import { PitchChart } from '../components/PitchChart.tsx';
 import { micStatusView } from '../viewmodels/micStatus.ts';
 import { formatSeconds } from '../viewmodels/format.ts';
+import { StorageNote } from '../components/StorageNote.tsx';
 import { recordedView } from '../viewmodels/headroom.ts';
 import { fmt, levelOverTime, resultWarnings, statText, takeHeadroomText, tuningView, type ResultData } from '../viewmodels/result.ts';
 import { formatCents } from '../viewmodels/tuner.ts';
@@ -167,6 +168,7 @@ export function ResultView({ data: d, header, analysis, saved, onPlay, onStopPla
           <button type="button" className={panel.secondary} onClick={() => void togglePlay()}>{playing ? '再生を止める' : '再生'}</button>
           <button type="button" className={panel.secondary} onClick={() => void onExport().then(setExported)}>WAVを書き出す</button>
         </div>
+        <StorageNote />
         {exported && <p role="status" className={panel.note}>{exported} を保存しました（端末の「ダウンロード」）。</p>}
 
         {onSave && !saved && (

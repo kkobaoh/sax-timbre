@@ -143,3 +143,5 @@ details.panel > summary { cursor: pointer; min-height: 32px; display: flex; alig
 .metronomeStrip > span, .metronomeInline > span { flex: 1; }
 .metronomeMoreBody { display: flex; flex-direction: column; gap: 10px; }
 .metronomeMoreBody input[type='range'] { width: 100%; min-height: 32px; accent-color: var(--mine); }
+.guide { display: flex; flex-direction: column; gap: 8px; }
+.guide p { margin: 0; font-size: 14px; line-height: 1.6; }

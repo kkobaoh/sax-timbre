@@ -3,6 +3,7 @@ import { MAX_CAPTURE_SECONDS } from '../../domain/model/capture.ts';
 import type { Preferences } from '../../domain/model/preferences.ts';
 import { practiceNoteLabel, practiceNoteName } from '../../domain/music/noteName.ts';
 import { LevelMeter } from '../components/LevelMeter.tsx';
+import { FirstGuide } from '../components/Guide.tsx';
 import { MetronomeStrip } from '../components/MetronomePanel.tsx';
 import { MicGate } from '../components/MicGate.tsx';
 import { MicStatus } from '../components/MicStatus.tsx';
@@ -28,6 +29,8 @@ type Props = {
   onNext: () => void;
   onOpenAnalysis: () => void;
   onOpenSettings: () => void;
+  onOpenGuide: () => void;
+  onCloseFirstGuide: () => void;
   onOpenSheet: (sheet: 'note' | 'setting' | 'style') => void;
   metronome: MetronomeState;
 };
@@ -47,10 +50,14 @@ export function RecordScreen(p: Props) {
             収録中 {formatClock(state.kind === 'capturing' ? state.seconds : 0)} / 上限 {formatClock(MAX_CAPTURE_SECONDS)}
           </span>
         ) : (
-          <button type="button" className={panel.textButton} onClick={p.onOpenSettings}>設定</button>
+          <div>
+            <button type="button" className={panel.textButton} onClick={p.onOpenGuide}>使い方</button>
+            <button type="button" className={panel.textButton} onClick={p.onOpenSettings}>設定</button>
+          </div>
         )}
       </header>
       <main className={styles.main}>
+        {!prefs.guideSeen && !('mic' in state) && <FirstGuide onClose={p.onCloseFirstGuide} />}
         {capturing ? (
           <p className={panel.sub}>{practiceNoteLabel(prefs.lastNote)}・{p.settingName}・{p.styleName}{'\u3000'}※収録中は変更できません</p>
         ) : (

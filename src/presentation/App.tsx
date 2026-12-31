@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { Preferences } from '../domain/model/preferences.ts';
 import { clippedTakes } from '../domain/model/recording.ts';
+import { GuideSheet } from './components/Guide.tsx';
 import { NoteSheet, PlayingStyleSheet, SettingSheet } from './components/SelectionSheets.tsx';
 import { SettingsSheet } from './components/SettingsSheet.tsx';
 import { MetronomeStrip } from './components/MetronomePanel.tsx';
@@ -58,6 +59,7 @@ type LoadedProps = {
 function LoadedApp({ deps, prefs, persisted, updatePrefs }: LoadedProps) {
   const [tab, setTab] = useState<Tab>('record');
   const [labOpen, setLabOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [sheet, setSheet] = useState<'note' | 'setting' | 'style' | null>(null);
   const library = useLibrary(deps.library);
@@ -126,6 +128,7 @@ function LoadedApp({ deps, prefs, persisted, updatePrefs }: LoadedProps) {
         onTurnOn={() => void session.turnOn()}
         onOpenAnalysis={openAnalysis}
         onOpenSettings={() => setSettingsOpen(true)}
+        onOpenGuide={() => setGuideOpen(true)}
         onToggleHarmonics={(v) => void updatePrefs({ showRealtimeHarmonics: v })}
       />
     );
@@ -147,6 +150,8 @@ function LoadedApp({ deps, prefs, persisted, updatePrefs }: LoadedProps) {
         onNext={session.backToListening}
         onOpenAnalysis={openAnalysis}
         onOpenSettings={() => setSettingsOpen(true)}
+        onOpenGuide={() => setGuideOpen(true)}
+        onCloseFirstGuide={() => void updatePrefs({ guideSeen: true })}
         onOpenSheet={setSheet}
         metronome={metronome}
       />
@@ -177,6 +182,7 @@ function LoadedApp({ deps, prefs, persisted, updatePrefs }: LoadedProps) {
           </button>
         ))}
       </nav>
+      {guideOpen && <GuideSheet onClose={() => setGuideOpen(false)} />}
       {settingsOpen && (
         <SettingsSheet prefs={prefs} persisted={persisted} onChange={(p) => void updatePrefs(p)} onClose={() => setSettingsOpen(false)} />
       )}

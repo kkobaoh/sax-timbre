@@ -22,6 +22,28 @@ export async function allowMicrophoneAgain(page: Page): Promise<void> {
   });
 }
 
+/** マイクを開くと、指定した名前の例外になる（E-28）。window.__micError を null にすると本物に戻る */
+export async function failMicrophone(page: Page, name: string, message: string): Promise<void> {
+  await page.addInitScript(([name, message]) => {
+    const w = window as unknown as { __micError: string | null };
+    w.__micError = name!;
+    const original = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    navigator.mediaDevices.getUserMedia = (constraints) =>
+      w.__micError ? Promise.reject(new DOMException(message, w.__micError)) : original(constraints);
+  }, [name, message]);
+}
+
+export async function fixMicrophone(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    (window as unknown as { __micError: string | null }).__micError = null;
+  });
+}
+
+/** mediaDevices がないブラウザを再現する（E-28） */
+export async function removeMediaDevices(page: Page): Promise<void> {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'mediaDevices', { value: undefined, configurable: true }));
+}
+
 /**
  * 自動補正がオフにならない端末を再現する（E-04）。getSettings の値だけを差し替える。
  */

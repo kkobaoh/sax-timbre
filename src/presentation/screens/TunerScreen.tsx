@@ -13,16 +13,20 @@ type Props = {
   onTurnOn: () => void;
   onOpenAnalysis: () => void;
   onOpenSettings: () => void;
+  onOpenGuide: () => void;
   onToggleHarmonics: (visible: boolean) => void;
 };
 
 /** チューナー画面（03 §3.1）：高さと倍音をリアルタイムで見る。録音はしない */
-export function TunerScreen({ state, realtime, prefs, onTurnOn, onOpenAnalysis, onOpenSettings, onToggleHarmonics }: Props) {
+export function TunerScreen({ state, realtime, prefs, onTurnOn, onOpenAnalysis, onOpenSettings, onOpenGuide, onToggleHarmonics }: Props) {
   return (
     <>
       <header className={styles.header}>
         <h1>チューナー</h1>
-        <button type="button" className={panel.textButton} onClick={onOpenSettings}>設定</button>
+        <div>
+          <button type="button" className={panel.textButton} onClick={onOpenGuide}>使い方</button>
+          <button type="button" className={panel.textButton} onClick={onOpenSettings}>設定</button>
+        </div>
       </header>
       <main className={styles.main}>
         <MicGate state={state} purpose="チューナーを使う" onTurnOn={onTurnOn} onOpenAnalysis={onOpenAnalysis} />

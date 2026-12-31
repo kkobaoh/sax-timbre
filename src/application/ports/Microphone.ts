@@ -19,7 +19,7 @@ export type OpenedMicrophone = {
 };
 
 export interface Microphone {
-  /** 自動補正3種をオフにして開く。拒否されたら MicPermissionDenied を投げる */
+  /** 自動補正3種をオフにして開く。拒否されたら MicPermissionDenied、使えなければ MicUnavailable を投げる */
   open(): Promise<OpenedMicrophone>;
   close(): Promise<void>;
 }
@@ -28,5 +28,18 @@ export class MicPermissionDenied extends Error {
   constructor(message = 'マイクの使用が許可されていません') {
     super(message);
     this.name = 'MicPermissionDenied';
+  }
+}
+
+/** 拒否以外でマイクを使えない理由（03 §3.6） */
+export type MicUnavailableReason = 'no-device' | 'in-use' | 'in-app-browser' | 'unsupported' | 'unknown';
+
+export class MicUnavailable extends Error {
+  readonly reason: MicUnavailableReason;
+
+  constructor(reason: MicUnavailableReason) {
+    super(`マイクを使えません（${reason}）`);
+    this.name = 'MicUnavailable';
+    this.reason = reason;
   }
 }
