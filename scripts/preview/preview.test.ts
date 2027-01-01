@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { activeVersions, hideHosts, previewAlias, previewUrls } from './preview.ts';
+import config from '../../cloudflare.config.ts';
+import { activeVersions, hideHosts, previewAlias, previewUrl, productionOrigin } from './preview.ts';
 
 describe('試し用のURL', () => {
   it('ブランチ名を、URLに使える名前にする', () => {
@@ -14,17 +15,30 @@ describe('試し用のURL', () => {
     expect(a).not.toBe(b);
     expect(a).toMatch(/^[a-z][a-z0-9-]*[a-z0-9]$/);
   });
-  it('Cloudflare に送ったときの出力から、試し用と公開中のオリジンを得る', () => {
+  it('Cloudflare に送ったときの出力から、試し用のURLを得る', () => {
     const log = '│  Version Preview URL: https://1a2b3c4d-app.example.workers.dev\n│  Version Preview Alias URL: https://claude-x-app.example.workers.dev\n';
-    expect(previewUrls(log, 'claude-x', 'app')).toEqual({ preview: 'https://claude-x-app.example.workers.dev', production: 'https://app.example.workers.dev' });
+    expect(previewUrl(log, 'claude-x', 'app')).toBe('https://claude-x-app.example.workers.dev');
   });
   it('URLがない、または想定と違うときは失敗にする', () => {
-    expect(() => previewUrls('Worker Version ID: 1', 'claude-x', 'app')).toThrow('プレビュー');
-    expect(() => previewUrls('Version Preview Alias URL: https://app.example.workers.dev', 'claude-x', 'app')).toThrow('想定');
+    expect(() => previewUrl('Worker Version ID: 1', 'claude-x', 'app')).toThrow('プレビュー');
+    expect(() => previewUrl('Version Preview Alias URL: https://app.example.workers.dev', 'claude-x', 'app')).toThrow('想定');
+  });
+  it('ビルド成果物の設定から、公開中のオリジンを得る', () => {
+    const domain = { hostname: 'sax.example.com', production: true, previews: false };
+    expect(productionOrigin(JSON.stringify({ domains: [domain], workersDev: false, previewUrls: true }))).toBe('https://sax.example.com');
+    expect(() => productionOrigin('{}')).toThrow('ドメイン');
+    expect(() => productionOrigin(JSON.stringify({ domains: [{ ...domain, previews: true }], workersDev: false, previewUrls: true }))).toThrow();
+    expect(() => productionOrigin(JSON.stringify({ domains: [domain], workersDev: true, previewUrls: true }))).toThrow('workers.dev');
+    expect(() => productionOrigin(JSON.stringify({ domains: [domain], workersDev: false }))).toThrow();
+  });
+  it('設定：本番は独自ドメインだけ。workers.dev の本番URLは止め、試し用のURLは使える', () => {
+    expect((config as { worker: unknown }).worker).toMatchObject({
+      domains: [{ hostname: 'sax.kkobaoh.com', production: true, previews: false }], workersDev: false, previewUrls: true,
+    });
   });
   it('エラーにURLを出さない', () => {
-    expect(() => previewUrls('Version Preview Alias URL: https://x-app.secret-name.workers.dev', 'claude-x', 'app')).not.toThrow(/secret-name/);
-    expect(() => previewUrls('Version Preview Alias URL: https://x-app.secret-name.workers.dev', 'claude-x', 'app')).toThrow('想定');
+    expect(() => previewUrl('Version Preview Alias URL: https://x-app.secret-name.workers.dev', 'claude-x', 'app')).not.toThrow(/secret-name/);
+    expect(() => previewUrl('Version Preview Alias URL: https://x-app.secret-name.workers.dev', 'claude-x', 'app')).toThrow('想定');
   });
   it('失敗の原因を出すとき、workers.dev のURLとメールアドレスを隠す', () => {
     const text = 'NG https://app.secret-name.workers.dev/a と app.Secret-Name.WORKERS.DEV、me@example.com。code 10000';

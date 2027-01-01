@@ -2,16 +2,16 @@
  * 試し用のURLを作るときの補助（.github/workflows/ci.yml の preview ジョブ）
  *   alias                         ブランチ名（GITHUB_REF_NAME）から名前を作って出す
  *   active                        標準入力のデプロイ一覧から、公開中の版の番号だけを出す
- *   explain <ログ>                 失敗したときの出力を、URLとメールアドレスを隠して出す
+ *   explain <ログ>                 cf の出力を、URLとメールアドレスを隠して出す
  *   check <ログ> <前の版> <後の版>  公開中の版が変わらず、試し用のURLで送ったファイルが出ることを確かめる
  *
  * リポジトリが公開でログは誰でも見られる。URLのサブドメインは出さず、名前だけを出す
  */
 import { appendFileSync, readFileSync } from 'node:fs';
-import { activeVersions, hideHosts, previewAlias, previewUrls } from './preview.ts';
+import { activeVersions, hideHosts, previewAlias, previewUrl, productionOrigin } from './preview.ts';
 
 const APP = 'sax-timbre';
-const INDEX = '.cloudflare/output/v1/workers/default/assets/index.html';
+const BUILD = '.cloudflare/output/v1/workers/default';
 const alias = previewAlias(process.env['GITHUB_REF_NAME'] ?? '', APP);
 const [command, ...args] = process.argv.slice(2);
 
@@ -28,16 +28,18 @@ if (command === 'alias') {
   }
   console.log(out);
 } else if (command === 'explain') {
-  console.error(hideHosts(readFileSync(args[0]!, 'utf8')));
+  console.log(hideHosts(readFileSync(args[0]!, 'utf8')));
 } else if (command === 'check') {
   const [logFile, before, after] = args as [string, string, string];
-  const { preview } = previewUrls(readFileSync(logFile, 'utf8'), alias, APP);
+  const preview = previewUrl(readFileSync(logFile, 'utf8'), alias, APP);
+  const production = productionOrigin(readFileSync(`${BUILD}/worker.config.json`, 'utf8'));
+  if (preview === production) throw new Error('試し用のURLが公開中のものと同じです');
   if (!before || before !== after) throw new Error(`公開中の版が変わりました：${before} → ${after}`);
-  await waitFor(preview, readFileSync(INDEX, 'utf8'));
+  await waitFor(preview, readFileSync(`${BUILD}/assets/index.html`, 'utf8'));
   const lines = [
     `## 試し用の版：${alias}`, '',
-    '- URLは、公開中のアプリのURLの先頭に、上の名前と「-」を付けたものです',
-    '- 公開中のアプリとは別のオリジンなので、録音と設定の保存場所も別です',
+    '- URLの組み立て方は README の「デプロイ」にあります（ログは誰でも見られるので、ここには出しません）',
+    `- 公開中のアプリ（${production}）とは別のオリジンなので、録音と設定の保存場所も別です`,
     `- 公開中の版は変わっていません（${after}）`,
   ];
   console.log(lines.join('\n'));

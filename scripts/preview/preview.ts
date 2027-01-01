@@ -10,16 +10,24 @@ export function previewAlias(branch: string, app: string): string {
   return `${name.slice(0, max - 9).replace(/-+$/, '')}-${hash}`;
 }
 
-/** 送ったときの出力から、試し用のURLと、公開中のURLを得る。同じオリジンなら失敗にする */
-export function previewUrls(log: string, alias: string, app: string): { preview: string; production: string } {
+/** 送ったときの出力から、試し用のURLを得る */
+export function previewUrl(log: string, alias: string, app: string): string {
   const found = /Version Preview Alias URL:\s*(https:\/\/\S+)/.exec(log)?.[1];
   if (!found) throw new Error(`試し用のURLが出ませんでした。Cloudflare の ${app} でプレビューURLが無効になっている可能性があります`);
-  const { host } = new URL(found);
-  const prefix = `${alias}-${app}.`;
-  if (!host.startsWith(prefix)) throw new Error(`試し用のURLが想定と違います`);
-  const preview = `https://${host}`, production = `https://${app}.${host.slice(prefix.length)}`;
-  if (new URL(preview).origin === new URL(production).origin) throw new Error('試し用のURLが公開中のものと同じです');
-  return { preview, production };
+  const { host, origin } = new URL(found);
+  if (!host.startsWith(`${alias}-${app}.`)) throw new Error('試し用のURLが想定と違います');
+  return origin;
+}
+
+/** ビルド成果物の設定（worker.config.json）から、公開中のオリジンを得る。デプロイで公開の状態が変わる設定なら失敗にする */
+export function productionOrigin(json: string): string {
+  type Domain = { hostname: string; production: boolean; previews: boolean };
+  const c = JSON.parse(json) as { domains?: Domain[]; workersDev?: boolean; previewUrls?: boolean };
+  const [domain, ...others] = c.domains ?? [];
+  if (!domain || others.length > 0 || !domain.production || domain.previews) throw new Error('本番のドメインの設定が想定と違います');
+  if (c.workersDev !== false) throw new Error('workers.dev の本番URLを止める設定がありません');
+  if (c.previewUrls !== true) throw new Error('試し用のURLを使う設定がありません');
+  return `https://${domain.hostname}`;
 }
 
 /** ログは誰でも見られるので、アカウントのサブドメインとメールアドレスを隠す */

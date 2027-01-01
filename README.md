@@ -47,11 +47,18 @@ GitHub Actions（`.github/workflows/ci.yml`）が、テストで確かめたフ�
 1. `test` ジョブ：lint・型検査・ビルド・単体テスト・E2E。E2E はビルドし直さず、直前のビルド成果物（`.cloudflare/output`）を配信して確かめる。前後でハッシュが変わらないことも確かめ、成果物を保存する
 2. `deploy` ジョブ（`main` への push のときだけ）：保存した成果物を受け取り、ハッシュがテスト時と同じか確かめてから `cf deploy --prebuilt` で送る
 
-3. `preview` ジョブ（`claude/**` への push のときだけ）：同じ成果物を、公開せずに試し用のURLへ送る。URLは公開中のアプリのURLの先頭に `<ブランチ名の / を - にしたもの>-` を付けたもの（ログは誰でも見られるので、URLは出さず名前だけを出す）。公開中のアプリとは録音の保存場所が分かれる
+3. `preview` ジョブ（`claude/**` への push のときだけ）：同じ成果物を、公開せずに試し用のURLへ送る。URLは `https://<ブランチ名の / を - にしたもの>-sax-timbre.<アカウントのサブドメイン>.workers.dev`。サブドメインは Cloudflare の Workers & Pages の画面で見られる。リポジトリもログも誰でも見られるので、サブドメインは書かず、ログにも出さない。公開中のアプリとは録音の保存場所が分かれる
+
+### 公開の状態
+`cloudflare.config.ts` に書いてあり、デプロイのたびにこのとおりになる。Cloudflare の画面で変えても次のデプロイで戻るので、変えるときはここを直す。
+
+- 本番：https://sax.kkobaoh.com だけ
+- `workers.dev` の本番URL：止める（`workersDev: false`）
+- 試し用のURL：使う（`previewUrls: true`）
 
 ### 最初の設定（PCで一度だけ）
 - Cloudflare：Workers & Pages → `sax-timbre` → 設定 → ビルド で、Git リポジトリとの連携を外す（Workers Builds を止める。止めないと Cloudflare 側でもビルド・デプロイされる）
-- Cloudflare：My Profile → API Tokens で「Edit Cloudflare Workers」のテンプレートからトークンを作る（対象のアカウントだけに絞る）
+- Cloudflare：My Profile → API Tokens で「Edit Cloudflare Workers」のテンプレートからトークンを作る。Account Resources は対象のアカウント、Zone Resources は `kkobaoh.com` に絞る（本番のドメインをつなぐのに、ゾーンの Workers Routes の編集が要る）
 - GitHub：Settings → Environments で `production` を作り、シークレット `CLOUDFLARE_API_TOKEN`（上のトークン）と `CLOUDFLARE_ACCOUNT_ID`（ダッシュボードの右側に出るアカウントID）を登録する
 - GitHub：`main` のブランチ保護で、CI（lint・型検査・単体・ビルド・E2E）が緑のプルリクエストだけを受け付ける
 
