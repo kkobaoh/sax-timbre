@@ -1,4 +1,4 @@
-# サックス音色解析アプリ
+# Sax Timbre
 
 アルトサックスのロングトーンを録音し、倍音のバランス・明るさ・息の成分・高さと音量の揺れを、数値とグラフで見るWebアプリ。Android版のChrome向け（iPhoneでは動作を確かめていない）。
 
@@ -31,6 +31,7 @@ npm run check      # lint → 層の依存・型検査・ビルド → 単体 �
 | `npm run lint:arch` | dependency-cruiser で層の依存方向を検査 |
 | `npm run typecheck` | 層ごとの tsconfig で型検査（domain・application はDOMの型なし） |
 | `npm run build` | 上の2つが通ったときだけビルド |
+| `npm run icons` | `scripts/icons/` のSVGから `public/icons/` の画像を作り直す |
 | `npm run fixtures` | E2E用の合成WAVを `tests/fixtures/` に生成 |
 | `npm run deploy` | 手元からビルドして Cloudflare にデプロイ（`cf deploy --prebuilt`。普段は使わない。要ログイン） |
 

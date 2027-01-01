@@ -19,6 +19,7 @@ test.describe('M0：アプリの土台', () => {
     const res = await request.get(href!);
     expect(res.ok()).toBe(true);
     const manifest = await res.json();
+    expect([manifest.name, manifest.short_name, await page.title()]).toEqual(['Sax Timbre', 'Sax Timbre', 'Sax Timbre']);
     expect(manifest.display).toBe('standalone');
     expect(manifest.icons.map((i: { sizes: string }) => i.sizes)).toEqual(expect.arrayContaining(['192x192', '512x512']));
     for (const icon of manifest.icons) {

@@ -1,6 +1,6 @@
 {
-  "name": "サックス音色解析",
-  "short_name": "音色解析",
+  "name": "Sax Timbre",
+  "short_name": "Sax Timbre",
   "description": "アルトサックスのロングトーンを録音し、倍音や高さの安定を見る練習用アプリ",
   "lang": "ja",
   "start_url": "/",

@@ -35,11 +35,14 @@ if (command === 'alias') {
   const production = productionOrigin(readFileSync(`${BUILD}/worker.config.json`, 'utf8'));
   if (preview === production) throw new Error('試し用のURLが公開中のものと同じです');
   if (!before || before !== after) throw new Error(`公開中の版が変わりました：${before} → ${after}`);
-  await waitFor(preview, readFileSync(`${BUILD}/assets/index.html`, 'utf8'));
+  await waitFor(`${preview}/`, readFileSync(`${BUILD}/assets/index.html`));
+  const assets = ['/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/icon-maskable-512.png'];
+  await Promise.all(assets.map((path) => waitFor(preview + path, readFileSync(BUILD + '/assets' + path))));
   const lines = [
     `## 試し用の版：${alias}`, '',
     '- URLの組み立て方は README の「デプロイ」にあります（ログは誰でも見られるので、ここには出しません）',
     `- 公開中のアプリ（${production}）とは別のオリジンなので、録音と設定の保存場所も別です`,
+    '- 画面の入口、アプリの名前、アイコンは、送ったファイルと同じです',
     `- 公開中の版は変わっていません（${after}）`,
   ];
   console.log(lines.join('\n'));
@@ -49,12 +52,12 @@ if (command === 'alias') {
 }
 
 /** 行き渡るまで少しかかるので、送ったファイルと同じ内容になるまで待つ（最長2分） */
-async function waitFor(url: string, expected: string): Promise<void> {
+async function waitFor(url: string, expected: Buffer): Promise<void> {
   let last = '';
   for (let i = 0; i < 24; i++) {
     try {
       const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(10_000) });
-      if (res.ok && (await res.text()) === expected) return;
+      if (res.ok && expected.equals(Buffer.from(await res.arrayBuffer()))) return;
       last = `HTTP ${res.status}`;
     } catch {
       last = '接続できない';
