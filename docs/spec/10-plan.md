@@ -103,5 +103,6 @@ E2E（E-15〜E-17、E-19）は成功。以下の実機の確認が残ってい�
 | 方法 | 手順 | 使う時期 |
 |---|---|---|
 | USB接続＋ポート転送 | スマホをUSBでPCにつなぎ、PCのChromeの `chrome://inspect` でポート転送（4173 → localhost:4173）を設定。PCで `npm run build && npm run preview`、スマホで `http://localhost:4173` を開く | S1、R1・R1bの実機確認（公開前でもできる） |
-| 公開URL | mainへのマージでCloudflareにデプロイされたURL（ブランチごとのプレビュー用URLも使える）を開き、ホーム画面に追加する | P1の後。RVの検証やR2など、PCなしで毎日使う段階 |
+| 公開URL | mainへのマージでCloudflareにデプロイされたURLを開き、ホーム画面に追加する | P1の後。RVの検証やR2など、PCなしで毎日使う段階 |
+| 試し用のURL | 作業ブランチへの push でできるURL（Actions の Summary に出る）を開く。録音は公開URLのものとは別に保存される | 公開する前に、新しい画面を試すとき |
 

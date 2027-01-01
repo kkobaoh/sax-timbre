@@ -1,0 +1,57 @@
+/**
+ * 試し用のURLを作るときの補助（.github/workflows/ci.yml の preview ジョブ）
+ *   alias                         ブランチ名（GITHUB_REF_NAME）から名前を作って出す
+ *   active                        標準入力のデプロイ一覧から、公開中の版の番号だけを出す
+ *   check <ログ> <前の版> <後の版>  公開中の版が変わらず、試し用のURLで送ったファイルが出ることを確かめ、URLを結果に書く
+ */
+import { appendFileSync, readFileSync } from 'node:fs';
+import { activeVersions, previewAlias, previewUrls } from './preview.ts';
+
+const APP = 'sax-timbre';
+const INDEX = '.cloudflare/output/v1/workers/default/assets/index.html';
+const alias = previewAlias(process.env['GITHUB_REF_NAME'] ?? '', APP);
+const [command, ...args] = process.argv.slice(2);
+
+if (command === 'alias') {
+  console.log(alias);
+} else if (command === 'active') {
+  let out: string;
+  try {
+    out = activeVersions(readFileSync(0, 'utf8'));
+  } catch {
+    // 元の内容（メールアドレスを含む）をエラーに出さない
+    console.error('公開中の版の番号を読み取れませんでした');
+    process.exit(1);
+  }
+  console.log(out);
+} else if (command === 'check') {
+  const [logFile, before, after] = args as [string, string, string];
+  const { preview, production } = previewUrls(readFileSync(logFile, 'utf8'), alias, APP);
+  if (!before || before !== after) throw new Error(`公開中の版が変わりました：${before} → ${after}`);
+  await waitFor(preview, readFileSync(INDEX, 'utf8'));
+  const lines = [
+    '## スマホで試すURL', '', preview, '',
+    `- 公開中のアプリ（${production}）とは別のオリジンなので、録音と設定の保存場所も別です`,
+    `- 公開中の版は変わっていません（${after}）`,
+  ];
+  console.log(lines.join('\n'));
+  if (process.env['GITHUB_STEP_SUMMARY']) appendFileSync(process.env['GITHUB_STEP_SUMMARY'], `${lines.join('\n')}\n`);
+} else {
+  throw new Error(`使い方が違います：${command ?? ''}`);
+}
+
+/** 行き渡るまで少しかかるので、送ったファイルと同じ内容になるまで待つ（最長2分） */
+async function waitFor(url: string, expected: string): Promise<void> {
+  let last = '';
+  for (let i = 0; i < 24; i++) {
+    try {
+      const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(10_000) });
+      if (res.ok && (await res.text()) === expected) return;
+      last = `HTTP ${res.status}`;
+    } catch (e) {
+      last = e instanceof Error ? e.message : String(e);
+    }
+    await new Promise((r) => setTimeout(r, 5000));
+  }
+  throw new Error(`試し用のURLで、送ったファイルを確かめられませんでした（${last}）`);
+}
