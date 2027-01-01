@@ -1,11 +1,11 @@
 import type { FrameChunk } from '../../domain/audio/captureBuffer.ts';
 import { REQUESTED_MIC, toMicSettings } from '../../domain/model/mic.ts';
 import {
-  MicPermissionDenied,
   type CaptureStream,
   type Microphone,
   type OpenedMicrophone,
 } from '../../application/ports/Microphone.ts';
+import { toMicError } from './micErrors.ts';
 import workletUrl from './capture.worklet.ts?worker&url';
 
 /** getUserMedia と AudioWorklet によるマイク（04-audio-pipeline.md §4.0〜4.2） */
@@ -15,14 +15,13 @@ export class WebMicrophone implements Microphone {
 
   async open(): Promise<OpenedMicrophone> {
     await this.close();
+    // アプリ内ブラウザなどでは mediaDevices がない（型の上では必ずあることになっている）
+    if (!(navigator.mediaDevices as MediaDevices | undefined)) throw toMicError(null, navigator.userAgent);
     let media: MediaStream;
     try {
       media = await navigator.mediaDevices.getUserMedia({ audio: { ...REQUESTED_MIC, channelCount: 1 } });
     } catch (e) {
-      if (e instanceof DOMException && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) {
-        throw new MicPermissionDenied();
-      }
-      throw e;
+      throw toMicError(e, navigator.userAgent);
     }
     const track = media.getAudioTracks()[0];
     if (!track) throw new Error('マイクの音声が見つかりません');

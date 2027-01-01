@@ -5,7 +5,8 @@ import { WRITTEN_NOTES, type WrittenNote } from '../../domain/music/note.ts';
 import { practiceNoteLabel } from '../../domain/music/noteName.ts';
 import styles from './Panel.module.css';
 
-function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+/** 下から出るシートの枠 */
+export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   return (
     <div className={styles.backdrop} onClick={onClose}>
       <div role="dialog" aria-modal="true" aria-label={title} className={styles.sheet} onClick={(e) => e.stopPropagation()}>
@@ -31,7 +32,7 @@ export function NoteSheet({ value, enabled, onSelect, onClose }: { value: Writte
           </li>
         ))}
       </ul>
-      <p className={styles.note}>MVPでは真ん中のソだけを使います。</p>
+      <p className={styles.note}>今使えるのは真ん中のソだけです。</p>
     </Sheet>
   );
 }
