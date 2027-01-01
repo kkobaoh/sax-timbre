@@ -119,7 +119,7 @@ jobs:
           active() { npx --no-install cf workers deployments list --worker sax-timbre --quiet 2>/dev/null | node scripts/preview/cli.ts active; }
           alias=$(node scripts/preview/cli.ts alias)
           before=$(active)
-          npx --no-install cf workers versions create --prebuilt --preview-alias "$alias" --message "試し用 $GITHUB_SHA" | tee "$RUNNER_TEMP/preview.log"
+          npx --no-install cf workers versions create --prebuilt --preview-alias "$alias" --message "試し用 $GITHUB_SHA" 2>&1 | tee "$RUNNER_TEMP/preview.log"
           after=$(active)
           node scripts/preview/cli.ts check "$RUNNER_TEMP/preview.log" "$before" "$after"
         env:
