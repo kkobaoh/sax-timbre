@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeVersions, previewAlias, previewUrls } from './preview.ts';
+import { activeVersions, hideHosts, previewAlias, previewUrls } from './preview.ts';
 
 describe('試し用のURL', () => {
   it('ブランチ名を、URLに使える名前にする', () => {
@@ -21,6 +21,14 @@ describe('試し用のURL', () => {
   it('URLがない、または想定と違うときは失敗にする', () => {
     expect(() => previewUrls('Worker Version ID: 1', 'claude-x', 'app')).toThrow('プレビュー');
     expect(() => previewUrls('Version Preview Alias URL: https://app.example.workers.dev', 'claude-x', 'app')).toThrow('想定');
+  });
+  it('エラーにURLを出さない', () => {
+    expect(() => previewUrls('Version Preview Alias URL: https://x-app.secret-name.workers.dev', 'claude-x', 'app')).not.toThrow(/secret-name/);
+    expect(() => previewUrls('Version Preview Alias URL: https://x-app.secret-name.workers.dev', 'claude-x', 'app')).toThrow('想定');
+  });
+  it('失敗の原因を出すとき、workers.dev のURLとメールアドレスを隠す', () => {
+    const text = 'NG https://app.secret-name.workers.dev/a と app.Secret-Name.WORKERS.DEV、me@example.com。code 10000';
+    expect(hideHosts(text)).toBe('NG https://***.workers.dev/a と ***.workers.dev、***@***。code 10000');
   });
   it('公開中の版の番号だけを取り出す', () => {
     const list = { deployments: [{ id: 'd2', author_email: 'x@example.com', versions: [{ version_id: 'v2', percentage: 100 }] }, { id: 'd1', versions: [] }] };

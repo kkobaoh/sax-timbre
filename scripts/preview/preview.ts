@@ -16,10 +16,15 @@ export function previewUrls(log: string, alias: string, app: string): { preview:
   if (!found) throw new Error(`試し用のURLが出ませんでした。Cloudflare の ${app} でプレビューURLが無効になっている可能性があります`);
   const { host } = new URL(found);
   const prefix = `${alias}-${app}.`;
-  if (!host.startsWith(prefix)) throw new Error(`試し用のURLが想定と違います：${host}`);
+  if (!host.startsWith(prefix)) throw new Error(`試し用のURLが想定と違います`);
   const preview = `https://${host}`, production = `https://${app}.${host.slice(prefix.length)}`;
   if (new URL(preview).origin === new URL(production).origin) throw new Error('試し用のURLが公開中のものと同じです');
   return { preview, production };
+}
+
+/** ログは誰でも見られるので、アカウントのサブドメインとメールアドレスを隠す */
+export function hideHosts(text: string): string {
+  return text.replace(/[a-z0-9-]+(\.[a-z0-9-]+)*\.workers\.dev/gi, '***.workers.dev').replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '***@***');
 }
 
 /** 公開中のデプロイと版の番号。元の一覧には作者のメールアドレスが入るので、番号だけを使う */

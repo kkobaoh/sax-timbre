@@ -2,10 +2,13 @@
  * 試し用のURLを作るときの補助（.github/workflows/ci.yml の preview ジョブ）
  *   alias                         ブランチ名（GITHUB_REF_NAME）から名前を作って出す
  *   active                        標準入力のデプロイ一覧から、公開中の版の番号だけを出す
- *   check <ログ> <前の版> <後の版>  公開中の版が変わらず、試し用のURLで送ったファイルが出ることを確かめ、URLを結果に書く
+ *   explain <ログ>                 失敗したときの出力を、URLとメールアドレスを隠して出す
+ *   check <ログ> <前の版> <後の版>  公開中の版が変わらず、試し用のURLで送ったファイルが出ることを確かめる
+ *
+ * リポジトリが公開でログは誰でも見られる。URLのサブドメインは出さず、名前だけを出す
  */
 import { appendFileSync, readFileSync } from 'node:fs';
-import { activeVersions, previewAlias, previewUrls } from './preview.ts';
+import { activeVersions, hideHosts, previewAlias, previewUrls } from './preview.ts';
 
 const APP = 'sax-timbre';
 const INDEX = '.cloudflare/output/v1/workers/default/assets/index.html';
@@ -24,14 +27,17 @@ if (command === 'alias') {
     process.exit(1);
   }
   console.log(out);
+} else if (command === 'explain') {
+  console.error(hideHosts(readFileSync(args[0]!, 'utf8')));
 } else if (command === 'check') {
   const [logFile, before, after] = args as [string, string, string];
-  const { preview, production } = previewUrls(readFileSync(logFile, 'utf8'), alias, APP);
+  const { preview } = previewUrls(readFileSync(logFile, 'utf8'), alias, APP);
   if (!before || before !== after) throw new Error(`公開中の版が変わりました：${before} → ${after}`);
   await waitFor(preview, readFileSync(INDEX, 'utf8'));
   const lines = [
-    '## スマホで試すURL', '', preview, '',
-    `- 公開中のアプリ（${production}）とは別のオリジンなので、録音と設定の保存場所も別です`,
+    `## 試し用の版：${alias}`, '',
+    '- URLは、公開中のアプリのURLの先頭に、上の名前と「-」を付けたものです',
+    '- 公開中のアプリとは別のオリジンなので、録音と設定の保存場所も別です',
     `- 公開中の版は変わっていません（${after}）`,
   ];
   console.log(lines.join('\n'));
@@ -48,8 +54,8 @@ async function waitFor(url: string, expected: string): Promise<void> {
       const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(10_000) });
       if (res.ok && (await res.text()) === expected) return;
       last = `HTTP ${res.status}`;
-    } catch (e) {
-      last = e instanceof Error ? e.message : String(e);
+    } catch {
+      last = '接続できない';
     }
     await new Promise((r) => setTimeout(r, 5000));
   }

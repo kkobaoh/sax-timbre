@@ -40,7 +40,7 @@ GitHub Actions（`.github/workflows/ci.yml`）が、テストで確かめたフ�
 1. `test` ジョブ：lint・型検査・ビルド・単体テスト・E2E。E2E はビルドし直さず、直前のビルド成果物（`.cloudflare/output`）を配信して確かめる。前後でハッシュが変わらないことも確かめ、成果物を保存する
 2. `deploy` ジョブ（`main` への push のときだけ）：保存した成果物を受け取り、ハッシュがテスト時と同じか確かめてから `cf deploy --prebuilt` で送る
 
-3. `preview` ジョブ（`claude/**` への push のときだけ）：同じ成果物を、公開せずに試し用のURLへ送る。URLは Actions の実行結果（Summary）に出る。公開中のアプリとは録音の保存場所が分かれる
+3. `preview` ジョブ（`claude/**` への push のときだけ）：同じ成果物を、公開せずに試し用のURLへ送る。URLは公開中のアプリのURLの先頭に `<ブランチ名の / を - にしたもの>-` を付けたもの（ログは誰でも見られるので、URLは出さず名前だけを出す）。公開中のアプリとは録音の保存場所が分かれる
 
 ### 最初の設定（PCで一度だけ）
 - Cloudflare：Workers & Pages → `sax-timbre` → 設定 → ビルド で、Git リポジトリとの連携を外す（Workers Builds を止める。止めないと Cloudflare 側でもビルド・デプロイされる）

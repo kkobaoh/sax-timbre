@@ -88,7 +88,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
   preview:
-    name: スマホで試すURLを作る（公開中のアプリは変えない）
+    name: スマホで試す版を送る（公開中のアプリは変えない）
     needs: test
     if: github.ref != 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
@@ -119,9 +119,11 @@ jobs:
           active() { npx --no-install cf workers deployments list --worker sax-timbre --quiet 2>/dev/null | node scripts/preview/cli.ts active; }
           alias=$(node scripts/preview/cli.ts alias)
           before=$(active)
-          npx --no-install cf workers versions create --prebuilt --preview-alias "$alias" --message "試し用 $GITHUB_SHA" 2>&1 | tee "$RUNNER_TEMP/preview.log"
+          # cf の出力にはURLが入る。リポジトリが公開でログは誰でも見られるので、そのままは出さない
+          log="$RUNNER_TEMP/preview.log"
+          npx --no-install cf workers versions create --prebuilt --preview-alias "$alias" --message "試し用 $GITHUB_SHA" >"$log" 2>&1 || { node scripts/preview/cli.ts explain "$log"; exit 1; }
           after=$(active)
-          node scripts/preview/cli.ts check "$RUNNER_TEMP/preview.log" "$before" "$after"
+          node scripts/preview/cli.ts check "$log" "$before" "$after"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
