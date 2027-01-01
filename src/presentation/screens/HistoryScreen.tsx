@@ -3,6 +3,7 @@ import type { AnalysisResult } from '../../domain/model/analysis.ts';
 import type { Recording } from '../../domain/model/recording.ts';
 import { WRITTEN_NOTES, type WrittenNote } from '../../domain/music/note.ts';
 import { practiceNoteName } from '../../domain/music/noteName.ts';
+import { StorageNote } from '../components/StorageNote.tsx';
 import { ResultView } from './ResultView.tsx';
 import styles from './Screen.module.css';
 import panel from '../components/Panel.module.css';
@@ -81,6 +82,7 @@ export function HistoryScreen({ useCases, player, settingName, styleName, onOpen
       <main className={styles.main}>
         <button type="button" className={panel.secondary} onClick={onOpenLongTones}>ロングトーンの記録</button>
         <h2 className={panel.title}>保存した録音</h2>
+        <StorageNote />
         <div className={panel.field}>
           <label htmlFor="hist-note">音で絞り込む</label>
           <select id="hist-note" value={filter} onChange={(e) => setFilter(e.target.value as WrittenNote | 'all')}>

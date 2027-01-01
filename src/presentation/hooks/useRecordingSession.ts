@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { OpenedMicrophone } from '../../application/ports/Microphone.ts';
+import type { MicUnavailableReason, OpenedMicrophone } from '../../application/ports/Microphone.ts';
 import type { RealtimeFrame } from '../../application/ports/RealtimeAnalyzer.ts';
 import type { OpenMicrophoneResult } from '../../application/usecases/openMicrophone.ts';
 import type { LevelReading, Recorder, TakeProgress } from '../../application/usecases/recorder.ts';
@@ -41,7 +41,7 @@ export type SessionState =
   | { kind: 'mic-off' }
   | { kind: 'opening' }
   | { kind: 'mic-denied' }
-  | { kind: 'failed'; message: string }
+  | { kind: 'failed'; reason: MicUnavailableReason }
   | ({ kind: 'listening' } & Base)
   | ({ kind: 'capturing'; seconds: number; takes: TakeProgress | null } & Base)
   | ({ kind: 'stopping' } & Base)
@@ -98,7 +98,7 @@ export function useRecordingSession(useCases: RecordingUseCases, context: Captur
     setState({ kind: 'opening' });
     const r = await useCases.openMicrophone();
     if (r.kind === 'denied') return setState({ kind: 'mic-denied' });
-    if (r.kind === 'failed') return setState({ kind: 'failed', message: r.message });
+    if (r.kind === 'failed') return setState({ kind: 'failed', reason: r.reason });
     dispose();
     const recorder = useCases.createRecorder(r.mic);
     recorderRef.current = recorder;

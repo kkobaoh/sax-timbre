@@ -12,6 +12,10 @@ describe('設定', () => {
     expect(withDefaults(undefined)).toEqual(DEFAULT_PREFERENCES);
     expect(withDefaults({ referencePitchHz: 500, showRealtimeHarmonics: false })).toMatchObject({ referencePitchHz: 442, showRealtimeHarmonics: false });
   });
+  it('使い方の案内は、閉じたと保存されるまで未読', () => {
+    expect(withDefaults({ referencePitchHz: 440 }).guideSeen).toBe(false);
+    expect(withDefaults({ guideSeen: true }).guideSeen).toBe(true);
+  });
   it('メトロノームの設定がない古い保存にも初期値を補い、範囲外はそろえる', () => {
     expect(withDefaults({ referencePitchHz: 440 }).metronome).toEqual({ bpm: 60, beatsPerBar: 4, volume: 0.6, soundWhileRecording: false });
     expect(withDefaults({ metronome: { bpm: 10, beatsPerBar: 3, volume: 0.2, soundWhileRecording: true } }).metronome).toEqual({ bpm: 30, beatsPerBar: 3, volume: 0.2, soundWhileRecording: true });

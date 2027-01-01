@@ -18,6 +18,8 @@ export type Preferences = {
   labAssignment: { note: WrittenNote; a: string | null; b: string | null; control: string | null } | null;
   /** メトロノーム（14-metronome.md） */
   metronome: MetronomeSettings;
+  /** 初回の使い方の案内を閉じたか（03 §3.6） */
+  guideSeen: boolean;
 };
 
 export const REFERENCE_PITCH_RANGE = { min: 438, max: 445 } as const;
@@ -33,6 +35,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   labParams: null,
   labAssignment: null,
   metronome: DEFAULT_METRONOME,
+  guideSeen: false,
 };
 
 export function isValidReferencePitch(hz: number): boolean {
