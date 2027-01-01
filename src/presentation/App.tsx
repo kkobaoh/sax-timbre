@@ -173,7 +173,7 @@ function LoadedApp({ deps, prefs, persisted, updatePrefs }: LoadedProps) {
   } else if (labOpen) {
     screen = <LabScreen useCases={deps.lab} prefs={prefs} styles={library.styles} updatePrefs={updatePrefs} player={deps.player} onBack={() => setLabOpen(false)} />;
   } else {
-    screen = <HistoryScreen useCases={deps.history} player={deps.player} settingName={library.settingName} styleName={library.styleName} onOpenLab={() => setLabOpen(true)} />;
+    screen = <HistoryScreen useCases={deps.history} player={deps.player} settingName={library.settingName} styleName={library.styleName} onOpenLab={() => setLabOpen(true)} onOpenLongTones={() => { deps.player.stop(); void longTone.showRecords('closed'); }} />;
   }
 
   return (

@@ -12,12 +12,17 @@ import type { RealtimeState } from './useRecordingSession.ts';
 export type LongToneUseCases = {
   createRecorder(mic: OpenedMicrophone): BreathRecorder;
   createPractice(ctx: Omit<PracticeContext, 'startedAt' | 'appVersion'>): LongTonePractice;
+  /** これまでの記録（新しい順） */
+  listRecords(): Promise<LongToneSession[]>;
+  openRecord(session: LongToneSession): LongTonePractice;
+  /** 1回分をWAVで保存し、ファイル名を返す */
+  exportWav(practice: LongTonePractice): Promise<string>;
   wakeLock: ScreenWakeLock;
 };
 
 export type LongToneResult = { session: LongToneSession; previous: Map<number, PreviousNote>; saveFailed: boolean; failedBreaths: number };
 
-export type LongTonePhase = 'closed' | 'setup' | 'practising' | 'finishing' | 'result';
+export type LongTonePhase = 'closed' | 'setup' | 'practising' | 'finishing' | 'result' | 'records';
 
 type Input = { mic: OpenedMicrophone | null; realtime: RealtimeState; level: LevelReading | null; bpm: number; a4Hz: number };
 
@@ -28,6 +33,10 @@ export function useLongTone(useCases: LongToneUseCases, { mic, realtime, level, 
   const [live, setLive] = useState(INITIAL_LIVE);
   const [clipSeen, setClipSeen] = useState(false);
   const [result, setResult] = useState<LongToneResult | null>(null);
+  /** これまでの記録。null は読み込み中 */
+  const [records, setRecords] = useState<LongToneSession[] | null>(null);
+  /** 記録の一覧を閉じたときに戻る先。null なら、今の結果は一覧から開いたものではない */
+  const [recordsFrom, setRecordsFrom] = useState<'closed' | 'setup' | null>(null);
   const [editing, setEditing] = useState(false);
   const recorderRef = useRef<BreathRecorder | null>(null);
   const practiceRef = useRef<LongTonePractice | null>(null);
@@ -52,11 +61,31 @@ export function useLongTone(useCases: LongToneUseCases, { mic, realtime, level, 
   if (practising && level?.clipping && !clipSeen) setClipSeen(true);
 
   const open = useCallback(() => setPhase('setup'), []);
+  const showRecords = useCallback(async (from: 'closed' | 'setup') => {
+    practiceRef.current = null;
+    setResult(null);
+    setRecords(null);
+    setRecordsFrom(from);
+    setPhase('records');
+    setRecords(await useCases.listRecords().catch(() => []));
+  }, [useCases]);
+  const leaveRecords = useCallback(() => {
+    setPhase(recordsFrom ?? 'closed');
+    setRecordsFrom(null);
+  }, [recordsFrom]);
+  const openRecord = useCallback(async (session: LongToneSession) => {
+    const practice = useCases.openRecord(session);
+    practiceRef.current = practice;
+    const previous = await practice.loadPrevious().catch(() => new Map<number, PreviousNote>());
+    setResult({ session, previous, saveFailed: false, failedBreaths: 0 });
+    setPhase('result');
+  }, [useCases]);
   const close = useCallback(() => {
+    if (recordsFrom) return void showRecords(recordsFrom);
     practiceRef.current = null;
     setResult(null);
     setPhase('closed');
-  }, []);
+  }, [recordsFrom, showRecords]);
 
   const start = useCallback(() => {
     const recorder = recorderRef.current;
@@ -96,21 +125,31 @@ export function useLongTone(useCases: LongToneUseCases, { mic, realtime, level, 
   }, []);
 
   const changeStart = useCallback((midi: number) => {
-    setStartMidi(midi);
+    // 過去の記録を直しても、次の練習の始めの音は変えない
+    if (!recordsFrom) setStartMidi(midi);
     void edit((p) => p.changeStart(midi));
-  }, [edit]);
+  }, [edit, recordsFrom]);
   const merge = useCallback((breath: number, note: number) => void edit((p) => p.merge(breath, note)), [edit]);
   const split = useCallback((breath: number, note: number, at: number) => void edit((p) => p.split(breath, note, at)), [edit]);
   const remove = useCallback(async () => {
     await practiceRef.current?.remove();
+    if (recordsFrom) return showRecords(recordsFrom);
     practiceRef.current = null;
     setResult(null);
     setPhase('setup');
-  }, []);
+  }, [recordsFrom, showRecords]);
   const audioOf = useCallback(async (audioId: string) => (await practiceRef.current?.audioOf(audioId)) ?? null, []);
-  const pitchOf = useCallback((breath: number) => practiceRef.current!.pitchOf(breath), []);
+  /** 音の高さの線。開き直した記録では、ここで計算する */
+  const loadPitch = useCallback(async (breath: number) => {
+    await practiceRef.current?.preparePitch(breath);
+    return practiceRef.current?.pitchOf(breath) ?? null;
+  }, []);
+  const exportWav = useCallback(() => useCases.exportWav(practiceRef.current!), [useCases]);
 
-  return { phase, startMidi, setStartMidi, live, clipSeen, result, editing, open, close, start, finish, changeStart, merge, split, remove, audioOf, pitchOf };
+  return {
+    phase, startMidi, setStartMidi, live, clipSeen, result, editing, open, close, start, finish, changeStart, merge, split, remove, audioOf, loadPitch, exportWav,
+    records, isRecord: recordsFrom !== null, showRecords, leaveRecords, openRecord,
+  };
 }
 
 export type LongToneState = ReturnType<typeof useLongTone>;

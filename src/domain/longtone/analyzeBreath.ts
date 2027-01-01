@@ -29,8 +29,8 @@ export type BreathContext = {
   referencePitchHz: number;
 };
 
-/** 2回目からの計算に使い回すもの：高さの列と、手で直した境目（サンプル位置。先頭と末尾を含む） */
-export type BreathReuse = { track: Track; bounds?: number[] };
+/** 2回目からの計算に使い回すもの：高さの列（なければ計算する）と、手で直した境目（サンプル位置。先頭と末尾を含む） */
+export type BreathReuse = { track?: Track; bounds?: number[] };
 
 export type BreathAnalysis = {
   notes: LongToneNote[];

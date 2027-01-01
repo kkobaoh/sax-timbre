@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { LevelReading } from '../../application/usecases/recorder.ts';
 import { clampTempo, TEMPO_RANGE } from '../../domain/metronome/metronome.ts';
 import { MIN_MANUAL_NOTE_SEC, type LongToneNote } from '../../domain/model/longtone.ts';
@@ -9,7 +9,7 @@ import panel from '../components/Panel.module.css';
 import type { LongToneState } from '../hooks/useLongTone.ts';
 import type { MetronomeState } from '../hooks/useMetronome.ts';
 import type { RealtimeState, SessionState } from '../hooks/useRecordingSession.ts';
-import { change, noteName, practiceView, startOptions } from '../viewmodels/longtone.ts';
+import { change, megabytes, noteName, recordSummary, practiceView, startOptions } from '../viewmodels/longtone.ts';
 import styles from './LongTone.module.css';
 import screen from './Screen.module.css';
 
@@ -37,6 +37,7 @@ export function LongToneScreen(p: Props) {
   };
   if (l.phase === 'practising') return <Practising {...p} onFinish={() => { m.stop(); void l.finish(); }} />;
   if (l.phase === 'finishing') return <main className={screen.main}><p role="status">計算しています…</p></main>;
+  if (l.phase === 'records') return <Records {...p} />;
   if (l.phase === 'result' && l.result) return <Result {...p} onAgain={start} />;
   return <Setup {...p} onStart={start} />;
 }
@@ -81,9 +82,42 @@ function Setup({ longTone: l, metronome: m, state, onTurnOn, onOpenAnalysis, onS
         </section>
         <MicGate state={state} purpose="練習を録音する" onTurnOn={onTurnOn} onOpenAnalysis={onOpenAnalysis} />
         <p className={panel.note}>始めの音から半音ずつ下げて、つなげて吹きます。息を継いでもかまいません。終わるまで、画面に触らなくて大丈夫です。</p>
+        <button type="button" className={panel.secondary} onClick={() => { m.stop(); void l.showRecords('setup'); }}>これまでの記録</button>
         <div className={styles.bottom}>
           <button type="button" className={panel.record} disabled={state.kind !== 'listening'} onClick={onStart}>始める</button>
         </div>
+      </main>
+    </>
+  );
+}
+
+/** これまでの記録の一覧（F-43）。マイクは使わない */
+function Records({ longTone: l }: Props) {
+  const rows = l.records?.map((s) => ({ s, ...recordSummary(s) }));
+  return (
+    <>
+      <header className={screen.header}>
+        <h1>これまでの記録</h1>
+        <button type="button" className={panel.textButton} onClick={l.leaveRecords}>戻る</button>
+      </header>
+      <main className={screen.main}>
+        {!rows ? <p role="status">読み込み中…</p> : rows.length === 0 ? (
+          <p className={screen.placeholder}>ロングトーンの記録はまだありません。</p>
+        ) : (
+          <>
+            <p className={panel.note}>{rows.length}件・合計 {megabytes(rows.reduce((a, r) => a + r.bytes, 0))}。開くと、聴く・直す・WAVで保存する・消すことができます。</p>
+            <ul className={panel.choiceList} aria-label="ロングトーンの記録">
+              {rows.map(({ s, date, detail, bytes }) => (
+                <li key={s.id} className={panel.historyItem}>
+                  <button type="button" onClick={() => void l.openRecord(s)}>
+                    <strong>{date}</strong><br />
+                    <span className={panel.note}>{detail}・{megabytes(bytes)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
       </main>
     </>
   );
@@ -122,6 +156,7 @@ function Result({ longTone: l, player, onAgain }: Props & { onAgain: () => void 
   const { session, previous, saveFailed, failedBreaths } = l.result!;
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [exported, setExported] = useState<string | null>(null);
   const leave = (then: () => void) => { player.stop(); then(); };
   const rows = session.breaths.flatMap((b, breath) => b.notes.map((note, index) => ({ breath, index, note, audioId: b.audioId })));
   return (
@@ -131,6 +166,7 @@ function Result({ longTone: l, player, onAgain }: Props & { onAgain: () => void 
         <button type="button" className={panel.textButton} onClick={() => leave(l.close)}>閉じる</button>
       </header>
       <main className={screen.main} aria-busy={l.editing}>
+        {l.isRecord && <p className={panel.sub}>{recordSummary(session).date} の記録</p>}
         {saveFailed && <p role="alert" className={panel.warn}>端末に保存できませんでした。空き容量を確かめてください。この画面を閉じると、今回の録音は残りません。</p>}
         {failedBreaths > 0 && <p role="alert" className={panel.warn}>計算できなかった所が{failedBreaths}つあります。</p>}
         {session.dropouts > 0 && <p className={panel.warn}>録音の途切れが{session.dropouts}回ありました。</p>}
@@ -157,7 +193,7 @@ function Result({ longTone: l, player, onAgain }: Props & { onAgain: () => void 
                     </button>
                     {openKey === key && (
                       <NoteDetail
-                        key={`${key}-${note.end}`} note={note} fs={session.sampleRate} pitch={l.pitchOf(breath)} busy={l.editing}
+                        key={`${key}-${note.end}`} note={note} fs={session.sampleRate} loadPitch={() => l.loadPitch(breath)} busy={l.editing}
                         canMerge={index > 0} hasPrevious={prev !== undefined}
                         onPlay={async (which) => {
                           const range = which === 'current' ? note : prev!.note;
@@ -175,8 +211,10 @@ function Result({ longTone: l, player, onAgain }: Props & { onAgain: () => void 
             </ol>
           </>
         )}
+        {rows.length > 0 && <button type="button" className={panel.secondary} disabled={l.editing} onClick={() => void l.exportWav().then((name) => setExported(`${name} を保存しました（端末の「ダウンロード」）。`), () => setExported('WAVを作れませんでした。'))}>WAVを書き出す</button>}
+        {exported && <p role="status" className={panel.note}>{exported}</p>}
         <div className={panel.actions}>
-          <button type="button" className={panel.primary} disabled={l.editing} onClick={onAgain}>もう一度</button>
+          {!l.isRecord && <button type="button" className={panel.primary} disabled={l.editing} onClick={onAgain}>もう一度</button>}
           {rows.length > 0 && <button type="button" className={panel.secondary} disabled={l.editing} onClick={() => setConfirming(true)}>この記録を消す</button>}
         </div>
       </main>
@@ -190,10 +228,12 @@ function Result({ longTone: l, player, onAgain }: Props & { onAgain: () => void 
   );
 }
 
+type Pitch = { midi: (number | null)[]; hop: number; first: number };
+
 type DetailProps = {
   note: LongToneNote;
   fs: number;
-  pitch: { midi: (number | null)[]; hop: number; first: number };
+  loadPitch: () => Promise<Pitch | null>;
   busy: boolean;
   canMerge: boolean;
   hasPrevious: boolean;
@@ -206,8 +246,16 @@ type DetailProps = {
 const CHART = { w: 320, h: 80 };
 
 /** 聴き比べと、分け方の直し */
-function NoteDetail({ note, fs, pitch, busy, canMerge, hasPrevious, onPlay, onStop, onMerge, onSplit }: DetailProps) {
+function NoteDetail({ note, fs, loadPitch, busy, canMerge, hasPrevious, onPlay, onStop, onMerge, onSplit }: DetailProps) {
   const [playing, setPlaying] = useState<'previous' | 'current' | null>(null);
+  const [pitch, setPitch] = useState<Pitch | 'loading' | null>('loading');
+  // 開いたときに1度だけ読む（直すと key が変わり、作り直される）
+  useEffect(() => {
+    let alive = true;
+    void loadPitch().catch(() => null).then((v) => alive && setPitch(v));
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [at, setAt] = useState(Math.round((note.start + note.end) / 2));
   const min = MIN_MANUAL_NOTE_SEC * fs;
   const canSplit = at - note.start >= min && note.end - at >= min;
@@ -220,8 +268,9 @@ function NoteDetail({ note, fs, pitch, busy, canMerge, hasPrevious, onPlay, onSt
     }
   };
   const x = (sample: number) => ((sample - note.start) / (note.end - note.start)) * CHART.w;
-  const points = pitch.midi.flatMap((m, i) => {
-    const sample = pitch.first + i * pitch.hop;
+  const known = pitch === 'loading' ? null : pitch;
+  const points = (known?.midi ?? []).flatMap((m, i) => {
+    const sample = known!.first + i * known!.hop;
     return m === null || sample < note.start || sample > note.end ? [] : [{ x: x(sample), m }];
   });
   const values = points.map((q) => q.m);
@@ -235,11 +284,12 @@ function NoteDetail({ note, fs, pitch, busy, canMerge, hasPrevious, onPlay, onSt
           ? <button key={w} type="button" className={panel.primary} onClick={onStop}>止める</button>
           : <button key={w} type="button" className={panel.secondary} disabled={w === 'previous' && !hasPrevious} onClick={() => void play(w)}>{w === 'previous' ? '前回を聴く' : '今回を聴く'}</button>)}
       </div>
-      <svg viewBox={`0 0 ${CHART.w} ${CHART.h}`} className={panel.trace} role="img" aria-label="この音の高さの動き" preserveAspectRatio="none">
+      {pitch === 'loading' && <p role="status" className={panel.note}>高さの線を計算しています…</p>}
+      {known && <svg viewBox={`0 0 ${CHART.w} ${CHART.h}`} className={panel.trace} role="img" aria-label="この音の高さの動き" preserveAspectRatio="none">
         <rect x={x(note.steady.start)} width={Math.max(0, x(note.steady.end) - x(note.steady.start))} y={0} height={CHART.h} className={styles.steady} />
         <polyline points={points.map((q) => `${q.x.toFixed(1)},${y(q.m).toFixed(1)}`).join(' ')} className={panel.line} />
         <line x1={x(at)} x2={x(at)} y1={0} y2={CHART.h} className={styles.cut} />
-      </svg>
+      </svg>}
       <p className={panel.note}>色の付いた所を数字に使っています。分けたい位置を選んでください（{((at - note.start) / fs).toFixed(1)}秒の所）。</p>
       <input type="range" aria-label="分ける位置" min={note.start} max={note.end} step={Math.round(fs / 20)} value={at} onChange={(e) => setAt(Number(e.target.value))} />
       <div className={panel.actions}>

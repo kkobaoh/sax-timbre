@@ -126,6 +126,9 @@ DB名 `sax-timbre`、版 2（版2：`longtones` を追加。ほかのストア�
 - ファイル名 `sax_<記譜音>_<yyyyMMdd-HHmmss>.wav`（端末のローカル時刻）
 - `<a download>` と Blob URL で保存
 
+### ロングトーンの1回分（F-42）
+[15 §15.2](15-longtone.md) を参照。
+
 ### 全データ（F-11、MVP後）【案。D7は保留】
 MVPでは作らない。F-13（復元）と合わせて作るときの案として残す。
 1つのZIP（`sax-timbre-export_<yyyyMMdd-HHmmss>.zip`、圧縮は `fflate`）：

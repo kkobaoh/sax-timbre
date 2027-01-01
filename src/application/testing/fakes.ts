@@ -66,6 +66,10 @@ export class RecordingExporter implements AudioFileExporter {
   async exportWav(fileName: string, samples: Float32Array, sampleRate: number) {
     this.calls.push({ fileName, samples, sampleRate });
   }
+  pcmCalls: { fileName: string; parts: ArrayBuffer[]; sampleRate: number }[] = [];
+  async exportPcm16(fileName: string, parts: ArrayBuffer[], sampleRate: number) {
+    this.pcmCalls.push({ fileName, parts, sampleRate });
+  }
 }
 
 import type { AudioData, Recording } from '../../domain/model/recording.ts';

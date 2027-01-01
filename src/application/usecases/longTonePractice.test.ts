@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { analyzeBreath, type BreathContext } from '../../domain/longtone/analyzeBreath.ts';
 import { slurredTone } from '../../domain/testing/synth.ts';
 import type { LongToneAnalyzer } from '../ports/LongToneAnalyzer.ts';
-import { InMemoryLongToneRepository, SequentialIds } from '../testing/fakes.ts';
+import { InMemoryLongToneRepository, RecordingExporter, SequentialIds } from '../testing/fakes.ts';
 import { LongTonePractice } from './longTonePractice.ts';
 
 const FS = 16000;
@@ -18,7 +18,7 @@ function setup(repo = new InMemoryLongToneRepository(), startedAt = '2027-01-01T
       return analyzeBreath(samples, fs, ctx, reuse);
     },
   };
-  const p = new LongTonePractice({ analyzer, repo, ids }, {
+  const p = LongTonePractice.begin({ analyzer, repo, ids }, {
     startedAt: new Date(startedAt), startMidi: 58, bpm: 60, referencePitchHz: 442, sampleRate: FS, mic: {} as never, appVersion: 'test',
   });
   return { p, repo, contexts };
@@ -105,7 +105,7 @@ describe('ロングトーンの1回分', () => {
   it('1つの解析に失敗しても、ほかのひと息は残る', async () => {
     const repo = new InMemoryLongToneRepository();
     let n = 0;
-    const p = new LongTonePractice({
+    const p = LongTonePractice.begin({
       repo, ids: new SequentialIds(),
       analyzer: { async analyze(x, fs, ctx, reuse) { if (n++ === 0) throw new Error('x'); return analyzeBreath(x, fs, ctx, reuse); } },
     }, { startedAt: new Date(0), startMidi: 58, bpm: 60, referencePitchHz: 442, sampleRate: FS, mic: {} as never, appVersion: '' });
@@ -114,6 +114,56 @@ describe('ロングトーンの1回分', () => {
     await p.settled();
     expect(p.failedBreaths).toBe(1);
     expect(targets(p)).toEqual([[57]]);
+  });
+
+  it('1回分を、0.5秒の無音をはさんで1つのWAVにする', async () => {
+    const { p } = setup(undefined, new Date(2027, 0, 2, 9, 5, 3).toISOString());
+    p.addBreath(breath(tone([58])));
+    p.addBreath(breath(tone([57])));
+    await p.settled();
+    const exporter = new RecordingExporter();
+    expect(await p.exportWav(exporter)).toBe('longtone_G4_20270102-090503.wav');
+    expect(exporter.pcmCalls[0]!.sampleRate).toBe(FS);
+    expect(exporter.pcmCalls[0]!.parts.map((x) => x.byteLength / 2 / FS)).toEqual([2, 0.5, 2]);
+  });
+
+  it('ファイル名の♯と♭は英字にする', async () => {
+    const { p } = setup();
+    p.addBreath(breath(tone([58])));
+    await p.changeStart(57);
+    expect(await p.exportWav(new RecordingExporter())).toMatch(/^longtone_Fs4_/);
+    await p.changeStart(54);
+    expect(await p.exportWav(new RecordingExporter())).toMatch(/^longtone_Eb4_/);
+  });
+
+  it('保存した回を開き直す。高さの列は要るときに計算し、数値は変えない', async () => {
+    const { p, repo } = setup();
+    p.addBreath(breath(tone([58, 57])));
+    p.addBreath(breath(tone([56, 55])));
+    await p.settled();
+    await p.merge(0, 1);
+    const saved = repo.sessions.get(p.session.id)!;
+    let analyzed = 0;
+    const analyzer: LongToneAnalyzer = { async analyze(...a) { analyzed++; return analyzeBreath(...a); } };
+    const again = LongTonePractice.reopen({ analyzer, repo, ids: new SequentialIds() }, saved);
+    expect(again.session).toBe(saved);
+    expect(again.pitchOf(1)).toBeNull();
+    await again.preparePitch(1);
+    await again.preparePitch(1);
+    expect(analyzed).toBe(1);
+    // 保存した音は16bitに丸めてあるので、録った直後の計算とは0.1セント未満ずれる
+    const before = p.pitchOf(1)!, after = again.pitchOf(1)!;
+    expect([after.hop, after.first, after.midi.length]).toEqual([before.hop, before.first, before.midi.length]);
+    expect(after.midi.map((m) => m === null)).toEqual(before.midi.map((m) => m === null));
+    expect(Math.max(...after.midi.map((m, i) => 100 * Math.abs((m ?? 0) - (before.midi[i] ?? 0))))).toBeLessThan(0.1);
+    expect(again.session).toBe(saved);
+    // 高さの列がないままでも直せる
+    expect(await again.split(0, 0, 2 * FS)).toBe(true);
+    expect(again.session.breaths[0]!.notes.map((n) => n.targetMidi)).toEqual([58, 57]);
+    await again.changeStart(70);
+    expect(repo.sessions.get(saved.id)!.breaths.map((b) => b.notes.map((n) => n.targetMidi))).toEqual([[70, 69], [68, 67]]);
+    await again.remove();
+    expect(repo.sessions.size + repo.audio.size).toBe(0);
   });
 
   it('消すと、音声も消える', async () => {

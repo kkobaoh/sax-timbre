@@ -44,3 +44,4 @@
 .detail input { width: 100%; min-height: 32px; margin: 0; accent-color: var(--target); }
 .steady { fill: #dbeafe; }
 .cut { stroke: var(--target); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.detail button:disabled { opacity: 0.4; }

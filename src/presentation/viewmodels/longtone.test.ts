@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { change, noteName, practiceView, startOptions } from './longtone.ts';
+import { change, megabytes, noteName, recordSummary, practiceView, startOptions } from './longtone.ts';
 
 const hz = (m: number) => 442 * 2 ** ((m - 69) / 12);
 
@@ -20,6 +20,13 @@ describe('ロングトーン用の画面の表示', () => {
     expect(o[0]).toEqual({ midi: 81, label: 'ファ♯（F♯6）' });
     expect(o.at(-1)).toEqual({ midi: 49, label: 'シ♭（B♭3）' });
     expect(o.find((x) => x.midi === 58)!.label).toBe('真ん中のソ（G4）');
+  });
+  it('これまでの記録の1行', () => {
+    const notes = [{}, {}] as never[];
+    const s = { startedAt: new Date(2027, 0, 2, 9, 5).toISOString(), startMidi: 58, breaths: [{ durationSamples: 1_000_000, notes }, { durationSamples: 500_000, notes: notes.slice(1) }] };
+    expect(recordSummary(s)).toEqual({ date: '2027/1/2 09:05', detail: 'ソ（G4）から・3音', bytes: 3_000_000 });
+    expect(megabytes(3_000_000)).toBe('3.0 MB');
+    expect(megabytes(20_000)).toBe('0.1 MB');
   });
   it('音が分からないとき', () => {
     expect(noteName(null)).toEqual({ solfege: '不明', written: '' });

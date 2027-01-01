@@ -1,5 +1,5 @@
 /** ロングトーン用の画面の表示（15 §15.1） */
-import { DEFAULT_START_MIDI, START_RANGE } from '../../domain/model/longtone.ts';
+import { DEFAULT_START_MIDI, START_RANGE, type LongToneSession } from '../../domain/model/longtone.ts';
 import { labelForConcert } from '../../domain/music/noteName.ts';
 import { readingFor, type Judgement } from '../../domain/tuner/realtimeTuner.ts';
 
@@ -49,4 +49,22 @@ export function startOptions(): { midi: number; label: string }[] {
     const n = noteName(midi);
     return { midi, label: `${midi === DEFAULT_START_MIDI ? '真ん中の' : ''}${n.solfege}（${n.written}）` };
   });
+}
+
+type Summarized = Pick<LongToneSession, 'startedAt' | 'startMidi'> & { breaths: { durationSamples: number; notes: unknown[] }[] };
+
+/** これまでの記録の1行 */
+export function recordSummary(s: Summarized): { date: string; detail: string; bytes: number } {
+  const d = new Date(s.startedAt);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const n = noteName(s.startMidi);
+  return {
+    date: `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`,
+    detail: `${n.solfege}（${n.written}）から・${s.breaths.reduce((a, b) => a + b.notes.length, 0)}音`,
+    bytes: s.breaths.reduce((a, b) => a + b.durationSamples * 2, 0),
+  };
+}
+
+export function megabytes(bytes: number): string {
+  return `${Math.max(0.1, bytes / 1e6).toFixed(1)} MB`;
 }

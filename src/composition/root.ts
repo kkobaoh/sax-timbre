@@ -46,6 +46,7 @@ export function composeApp(): AppDependencies {
   const longtones = new IdbLongToneRepository();
   const longToneAnalyzer = new WorkerLongToneAnalyzer();
   const ids = new CryptoIdGenerator();
+  const practiceDeps = { analyzer: longToneAnalyzer, repo: longtones, ids };
   let realtime: WorkerRealtimeAnalyzer | null = null;
   const tzOffset = () => new Date().getTimezoneOffset();
 
@@ -105,7 +106,10 @@ export function composeApp(): AppDependencies {
     },
     longTone: {
       createRecorder: (mic) => new BreathRecorder({ stream: mic.stream, timer }),
-      createPractice: (ctx) => new LongTonePractice({ analyzer: longToneAnalyzer, repo: longtones, ids }, { ...ctx, startedAt: clock.now(), appVersion: APP_VERSION }),
+      createPractice: (ctx) => LongTonePractice.begin(practiceDeps, { ...ctx, startedAt: clock.now(), appVersion: APP_VERSION }),
+      listRecords: async () => (await longtones.list()).reverse(),
+      openRecord: (session) => LongTonePractice.reopen(practiceDeps, session),
+      exportWav: (practice) => practice.exportWav(exporter),
       wakeLock: new WebScreenWakeLock(),
     },
     player,
