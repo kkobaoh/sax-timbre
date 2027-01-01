@@ -2,7 +2,9 @@
  * composition root：各層の組み立てはここだけで行う（08-architecture.md §8.2）。
  */
 import { exportRecordingWav } from '../application/usecases/exportRecordingWav.ts';
+import { BreathRecorder } from '../application/usecases/breathRecorder.ts';
 import { savePlayingStyle, saveSetting } from '../application/usecases/library.ts';
+import { LongTonePractice } from '../application/usecases/longTonePractice.ts';
 import { openMicrophone } from '../application/usecases/openMicrophone.ts';
 import { updatePreferences } from '../application/usecases/preferences.ts';
 import { Recorder } from '../application/usecases/recorder.ts';
@@ -17,9 +19,11 @@ import { WebAudioPlayer } from '../infrastructure/audio/WebAudioPlayer.ts';
 import { WebMicrophone } from '../infrastructure/audio/WebMicrophone.ts';
 import { DownloadWavExporter } from '../infrastructure/export/DownloadWavExporter.ts';
 import { requestPersistence } from '../infrastructure/storage/db.ts';
-import { CryptoIdGenerator, IdbPlayingStyleRepository, IdbRecordingRepository, IdbSettingRepository } from '../infrastructure/storage/IdbRepositories.ts';
+import { CryptoIdGenerator, IdbLongToneRepository, IdbPlayingStyleRepository, IdbRecordingRepository, IdbSettingRepository } from '../infrastructure/storage/IdbRepositories.ts';
 import { IdbPreferencesStore } from '../infrastructure/storage/IdbPreferencesStore.ts';
 import { SystemClock, SystemTimer } from '../infrastructure/system/SystemClock.ts';
+import { WebScreenWakeLock } from '../infrastructure/system/WebScreenWakeLock.ts';
+import { WorkerLongToneAnalyzer } from '../infrastructure/worker/WorkerLongToneAnalyzer.ts';
 import { runConcurrently, WorkerAnalyzer } from '../infrastructure/worker/WorkerAnalyzer.ts';
 import { WorkerRealtimeAnalyzer } from '../infrastructure/worker/WorkerRealtimeAnalyzer.ts';
 import type { AppDependencies } from '../presentation/App.tsx';
@@ -39,6 +43,8 @@ export function composeApp(): AppDependencies {
   const repo = new IdbRecordingRepository();
   const settings = new IdbSettingRepository();
   const styles = new IdbPlayingStyleRepository();
+  const longtones = new IdbLongToneRepository();
+  const longToneAnalyzer = new WorkerLongToneAnalyzer();
   const ids = new CryptoIdGenerator();
   let realtime: WorkerRealtimeAnalyzer | null = null;
   const tzOffset = () => new Date().getTimezoneOffset();
@@ -96,6 +102,11 @@ export function composeApp(): AppDependencies {
         const audio = r && (await repo.getAudio(r.audioId));
         return audio ? { samples: fromPcm16(audio.pcm16), sampleRate: audio.sampleRate } : null;
       },
+    },
+    longTone: {
+      createRecorder: (mic) => new BreathRecorder({ stream: mic.stream, timer }),
+      createPractice: (ctx) => new LongTonePractice({ analyzer: longToneAnalyzer, repo: longtones, ids }, { ...ctx, startedAt: clock.now(), appVersion: APP_VERSION }),
+      wakeLock: new WebScreenWakeLock(),
     },
     player,
     metronome,

@@ -3,7 +3,7 @@ import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import type { Preferences } from '../../domain/model/preferences.ts';
 
 export const DB_NAME = 'sax-timbre';
-export const DB_VERSION = 1;
+export const DB_VERSION = 2;
 
 /** 保存する値の型。各ストアの値の詳細は Idb*Repository で決める */
 export interface SaxDb extends DBSchema {
@@ -16,6 +16,7 @@ export interface SaxDb extends DBSchema {
   };
   audio: { key: string; value: { id: string; sampleRate: number; pcm16: ArrayBuffer } };
   analyses: { key: string; value: { recordingId: string; analysisVersion: number } & Record<string, unknown>; indexes: { analysisVersion: number } };
+  longtones: { key: string; value: { id: string; startedAt: string } & Record<string, unknown>; indexes: { startedAt: string } };
   references: { key: string; value: { note: string; recordingId: string; assignedAt: string } };
   prefs: { key: string; value: Partial<Preferences> };
 }
@@ -35,6 +36,8 @@ export function migrate(db: IDBPDatabase<SaxDb>, oldVersion: number): void {
     db.createObjectStore('references', { keyPath: 'note' });
     db.createObjectStore('prefs');
   }
+  // 版2：ロングトーン用の画面の記録（15 §15.2）。今あるストアには触れない
+  if (oldVersion < 2) db.createObjectStore('longtones', { keyPath: 'id' }).createIndex('startedAt', 'startedAt');
 }
 
 let opening: Promise<IDBPDatabase<SaxDb>> | null = null;
@@ -42,6 +45,11 @@ let opening: Promise<IDBPDatabase<SaxDb>> | null = null;
 export function openSaxDb(): Promise<IDBPDatabase<SaxDb>> {
   opening ??= openDB<SaxDb>(DB_NAME, DB_VERSION, {
     upgrade: (db, oldVersion) => migrate(db, oldVersion),
+    // 別のタブが新しい版を開こうとしたら、待たせないように閉じる。次に使うときに開き直す
+    blocking: (_current, _blocked, event) => {
+      (event.target as IDBDatabase).close();
+      opening = null;
+    },
   });
   return opening;
 }

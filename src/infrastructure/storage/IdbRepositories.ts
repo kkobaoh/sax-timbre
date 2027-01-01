@@ -1,5 +1,6 @@
-import type { IdGenerator, PlayingStyleRepository, RecordingRepository, SettingRepository, StoredAnalysis } from '../../application/ports/Repositories.ts';
+import type { IdGenerator, LongToneRepository, PlayingStyleRepository, RecordingRepository, SettingRepository, StoredAnalysis } from '../../application/ports/Repositories.ts';
 import type { AudioData, PlayingStyle, Recording, Setting } from '../../domain/model/recording.ts';
+import type { LongToneSession } from '../../domain/model/longtone.ts';
 import type { WrittenNote } from '../../domain/music/note.ts';
 import { openSaxDb } from './db.ts';
 
@@ -47,6 +48,31 @@ export class IdbRecordingRepository implements RecordingRepository {
     await tx.objectStore('analyses').delete(id);
     await tx.objectStore('recordings').delete(id);
     await tx.done;
+  }
+}
+
+export class IdbLongToneRepository implements LongToneRepository {
+  async save(session: LongToneSession, added: AudioData[]): Promise<void> {
+    const tx = (await openSaxDb()).transaction(['longtones', 'audio'], 'readwrite');
+    await Promise.all([
+      tx.objectStore('longtones').put(session as LongToneSession & Record<string, unknown>),
+      ...added.map((a) => tx.objectStore('audio').put(a)),
+      tx.done,
+    ]);
+  }
+
+  async list(): Promise<LongToneSession[]> {
+    return (await (await openSaxDb()).getAllFromIndex('longtones', 'startedAt')) as unknown as LongToneSession[];
+  }
+
+  async getAudio(audioId: string): Promise<AudioData | undefined> {
+    return (await openSaxDb()).get('audio', audioId);
+  }
+
+  async delete(id: string): Promise<void> {
+    const tx = (await openSaxDb()).transaction(['longtones', 'audio'], 'readwrite');
+    const s = (await tx.objectStore('longtones').get(id)) as unknown as LongToneSession | undefined;
+    await Promise.all([...(s?.breaths ?? []).map((b) => tx.objectStore('audio').delete(b.audioId)), tx.objectStore('longtones').delete(id), tx.done]);
   }
 }
 

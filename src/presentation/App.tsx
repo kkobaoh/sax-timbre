@@ -6,10 +6,12 @@ import { SettingsSheet } from './components/SettingsSheet.tsx';
 import { MetronomeStrip } from './components/MetronomePanel.tsx';
 import { useLibrary, type LibraryUseCases } from './hooks/useLibrary.ts';
 import { useMetronome } from './hooks/useMetronome.ts';
+import { useLongTone, type LongToneUseCases } from './hooks/useLongTone.ts';
 import { usePreferences, type PreferencesUseCases } from './hooks/usePreferences.ts';
 import { useRecordingSession, type RecordingUseCases } from './hooks/useRecordingSession.ts';
 import { HistoryScreen, type HistoryUseCases } from './screens/HistoryScreen.tsx';
 import { LabScreen, type LabUseCases } from './screens/LabScreen.tsx';
+import { LongToneScreen } from './screens/LongToneScreen.tsx';
 import { MetronomeScreen } from './screens/MetronomeScreen.tsx';
 import { RecordScreen } from './screens/RecordScreen.tsx';
 import { ResultView } from './screens/ResultView.tsx';
@@ -31,6 +33,7 @@ export type AppDependencies = {
   lab: LabUseCases;
   player: Player;
   metronome: Metronome;
+  longTone: LongToneUseCases;
   preferences: PreferencesUseCases;
 };
 
@@ -44,7 +47,7 @@ type Tab = (typeof TABS)[number]['id'];
 
 export function App({ deps }: { deps: AppDependencies }) {
   const { prefs, persisted, update } = usePreferences(deps.preferences);
-  if (!prefs) return <p className={styles.loading}>読み込み中…</p>;
+  if (!prefs) return <p className={styles.loading}>読み込み中…<span className={styles.loadingHint}>長くかかるときは、このアプリを開いているほかのタブを閉じてください。</span></p>;
   return <LoadedApp deps={deps} prefs={prefs} persisted={persisted} updatePrefs={update} />;
 }
 
@@ -68,7 +71,10 @@ function LoadedApp({ deps, prefs, persisted, updatePrefs }: LoadedProps) {
   const session = useRecordingSession(deps.recording, context);
   const { state } = session;
   const busy = state.kind === 'capturing' || state.kind === 'stopping';
-  const metronome = useMetronome(deps.metronome, prefs.metronome, (m) => void updatePrefs({ metronome: m }), busy);
+  const longTone = useLongTone(deps.longTone, {
+    mic: session.mic, realtime: session.realtime, level: session.level, bpm: prefs.metronome.bpm, a4Hz: prefs.referencePitchHz,
+  });
+  const metronome = useMetronome(deps.metronome, prefs.metronome, (m) => void updatePrefs({ metronome: m }), busy || longTone.phase === 'practising');
 
   // 録音が終わったら、結果を分析の画面で見せる
   const recorded = state.kind === 'result' ? state.recording : null;
@@ -117,6 +123,16 @@ function LoadedApp({ deps, prefs, persisted, updatePrefs }: LoadedProps) {
     );
   };
 
+  if (longTone.phase !== 'closed') {
+    return (
+      <LongToneScreen
+        longTone={longTone} metronome={metronome} state={state} realtime={session.realtime} level={session.level} a4Hz={prefs.referencePitchHz}
+        player={deps.player} onTurnOn={() => void session.turnOn()}
+        onOpenAnalysis={() => { longTone.close(); setTab('analysis'); }}
+      />
+    );
+  }
+
   const openAnalysis = () => openTab('analysis');
   let screen;
   if (tab === 'tuner') {
@@ -149,6 +165,7 @@ function LoadedApp({ deps, prefs, persisted, updatePrefs }: LoadedProps) {
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenSheet={setSheet}
         metronome={metronome}
+        onOpenLongTone={longTone.open}
       />
     );
   } else if (state.kind === 'result') {

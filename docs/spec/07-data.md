@@ -60,13 +60,43 @@ type Preferences = {
   metronome: { bpm: number; beatsPerBar: number; volume: number; soundWhileRecording: boolean }; // 初期値 60・4・0.6・false（14-metronome.md）
 };
 ```
+
+```ts
+// ロングトーン用の画面の1回分（15-longtone.md）
+type LongToneSession = {
+  id: string;
+  startedAt: string;                              // ISO 8601
+  startMidi: number;                              // 始めの音（実音のMIDI番号）
+  bpm: number;
+  referencePitchHz: number;
+  sampleRate: number;
+  mic: MicSettings;
+  breaths: {
+    audioId: string;                              // audio ストアへの参照（息の部分だけ）
+    durationSamples: number;
+    edited: boolean;                              // 分け方を手で直した
+    notes: LongToneNote[];
+  }[];
+  dropouts: number;
+  analysisVersion: number;                        // LONGTONE_VERSION
+  appVersion: string;
+};
+type LongToneNote = {
+  start: number; end: number;                     // ひと息の中のサンプル位置
+  steady: { start: number; end: number };         // 変わり目を除いた所
+  targetMidi: number | null;                      // いちばん近い半音（実音）
+  offsetCents: number | null; sdCents: number | null;
+  clipped: boolean;
+  levelSdDb: number | null; harmonicsDb: number[] | null;  // 割れた音では null
+};
+```
 `AnalysisResult` は [05 §5.7](05-analysis.md)。
 
 - 録音を保存すると、セッティングのリード使用回数を自動では増やさない（手動で編集）【提案】
 - 録音の削除時は、音声・解析結果・お手本の指定もまとめて削除する（1トランザクション）
 
 ## 7.2 IndexedDB
-DB名 `sax-timbre`、版 1。
+DB名 `sax-timbre`、版 2（版2：`longtones` を追加。ほかのストアは変えない）。
 
 | ストア | keyPath | インデックス |
 |---|---|---|
@@ -77,6 +107,9 @@ DB名 `sax-timbre`、版 1。
 | `analyses` | `recordingId` | `analysisVersion` |
 | `references` | `note` | — |
 | `prefs` | 固定キー `'prefs'` | — |
+| `longtones` | `id` | `startedAt` |
+
+- 別のタブで古い版を開いたままだと、移行が待たされる。読み込みが長いときは、ほかのタブを閉じるよう画面に出す
 
 - 起動時に `navigator.storage.persist()` を要求し、結果を設定シートに表示
 - 起動時、`analysisVersion` が現在の版より古い解析結果は、Workerでバックグラウンド再計算する（画面には「再計算中」）

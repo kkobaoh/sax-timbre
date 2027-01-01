@@ -106,3 +106,28 @@ export class InMemoryRecordingRepository implements RecordingRepository {
     this.analyses.delete(id);
   }
 }
+
+import type { LongToneSession } from '../../domain/model/longtone.ts';
+import type { LongToneRepository } from '../ports/Repositories.ts';
+
+export class InMemoryLongToneRepository implements LongToneRepository {
+  sessions = new Map<string, LongToneSession>();
+  audio = new Map<string, AudioData>();
+  /** true の間は保存に失敗する（容量不足の再現） */
+  full = false;
+  async save(s: LongToneSession, added: AudioData[]) {
+    if (this.full) throw new Error('QuotaExceededError');
+    this.sessions.set(s.id, s);
+    for (const a of added) this.audio.set(a.id, a);
+  }
+  async list() {
+    return [...this.sessions.values()].sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+  }
+  async getAudio(id: string) {
+    return this.audio.get(id);
+  }
+  async delete(id: string) {
+    for (const b of this.sessions.get(id)?.breaths ?? []) this.audio.delete(b.audioId);
+    this.sessions.delete(id);
+  }
+}
