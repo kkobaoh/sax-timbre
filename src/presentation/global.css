@@ -2,15 +2,25 @@
 :root {
   color-scheme: light;
   --ground: #fde7c3;
-  --surface: #fffdf9;
-  --soft: #fdeed3;
-  --ink: #2b1d0a;
-  --ink-sub: #6b5636;
-  --line: #dcc08c;
-  /* 操作できるもの、自分の音 */
+  --surface: #fff3dd;
+  --soft: #fbe3bb;
+  --ink: #4a2b00;
+  --ink-sub: #7a5314;
+  --line: #e2c696;
+  /* 塗り（主なボタン、選択中）と、その上の文字 */
+  --fill: #9a5b00;
+  --on-fill: #fff3dd;
+  /* 操作できる文字と枠 */
   --mine: #9a5b00;
-  --on-mine: #ffffff;
-  /* 針、1拍目、選んだもの */
+  /* 上の帯と下の切り替え */
+  --bar: #9a5b00;
+  --on-bar: #fff3dd;
+  --bar-line: #9a5b00;
+  /* グラフの自分の音、2拍目からの光 */
+  --plot: #9a5b00;
+  /* グラフの棒に重ねる、ばらつきの線 */
+  --spread: #4a2b00;
+  /* 針、1拍目、グラフで選んだもの */
   --target: #1d4ed8;
   /* グラフの中の範囲 */
   --band: #dbe6fd;
@@ -28,14 +38,20 @@
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --ground: #17120b;
-  --surface: #221a10;
-  --soft: #2d2316;
-  --ink: #f8f1e6;
-  --ink-sub: #c4b59c;
-  --line: #4a3a24;
-  --mine: #f2bd6a;
-  --on-mine: #2a1a02;
+  --ground: #1f1a14;
+  --surface: #2b241c;
+  --soft: #352d23;
+  --ink: #fde7c3;
+  --ink-sub: #cbb592;
+  --line: #4a3f31;
+  --fill: #3f6be8;
+  --on-fill: #ffffff;
+  --mine: #8fb3ff;
+  --bar: #1f1a14;
+  --on-bar: #fde7c3;
+  --bar-line: #4a3f31;
+  --plot: #fde7c3;
+  --spread: #3f6be8;
   --target: #8fb3ff;
   --band: #26365c;
   --ok: #7ddc9a;
@@ -48,6 +64,6 @@
 body { margin: 0; min-height: 100dvh; }
 button, select, input, textarea { font: inherit; color: inherit; }
 button { touch-action: manipulation; }
-input[type='checkbox'], input[type='range'] { accent-color: var(--mine); }
+input[type='checkbox'], input[type='range'] { accent-color: var(--fill); }
 :focus-visible { outline: 3px solid var(--mine); outline-offset: 2px; }
 #root { min-height: 100dvh; max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; }

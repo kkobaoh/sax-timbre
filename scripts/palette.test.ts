@@ -20,28 +20,37 @@ describe.each([['明るい', light], ['暗い', dark]])('色（03 §3.1.1）：%
   it('文字が読める（4.5:1 以上）', () => {
     for (const bg of ['ground', 'surface', 'soft']) {
       for (const fg of ['ink', 'ink-sub', 'mine', 'target', 'ok', 'off', 'rec-line']) {
-        // 茶の文字は背景に直接置かず、面の上に置く（枠と印は 3:1 でよい）
-        expect(contrast(c[fg]!, c[bg]!), `${fg} / ${bg}`).toBeGreaterThanOrEqual(fg === 'mine' && bg === 'ground' ? 3 : 4.5);
+        // 操作の文字はカードの上だけに置く。背景と薄い面では、枠として見えればよい（3:1）
+        expect(contrast(c[fg]!, c[bg]!), `${fg} / ${bg}`).toBeGreaterThanOrEqual(fg === 'mine' && bg !== 'surface' ? 3 : 4.5);
       }
     }
-    expect(contrast(c['on-mine']!, c.mine!)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(c['on-fill']!, c.fill!)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(c['on-bar']!, c.bar!)).toBeGreaterThanOrEqual(4.5);
     expect(contrast('#ffffff', c.rec!)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(c.ok!, c['ok-soft']!)).toBeGreaterThanOrEqual(4.5);
+  });
+  it('塗りがカードから見える（3:1 以上）', () => {
+    expect(contrast(c.fill!, c.surface!)).toBeGreaterThanOrEqual(3);
+  });
+  it('自分の音と選んだ所は、別の色', () => {
+    expect(c.plot).not.toBe(c.target);
   });
   it('カードの枠が背景から見える', () => {
     expect(contrast(c.line!, c.ground!)).toBeGreaterThanOrEqual(1.35);
   });
   it('グラフの線が、地の色と範囲の色から見える（3:1 以上）', () => {
-    for (const bg of ['soft', 'band']) for (const fg of ['mine', 'target']) expect(contrast(c[fg]!, c[bg]!), `${fg} / ${bg}`).toBeGreaterThanOrEqual(3);
+    for (const bg of ['soft', 'band']) for (const fg of ['plot', 'target']) expect(contrast(c[fg]!, c[bg]!), `${fg} / ${bg}`).toBeGreaterThanOrEqual(3);
+    // ばらつきの線は、棒の中でも外でも見える
+    for (const bg of ['surface', 'plot']) expect(contrast(c.spread!, c[bg]!), `spread / ${bg}`).toBeGreaterThanOrEqual(2);
   });
 });
 
 describe('アプリの枠の色', () => {
   it('theme-color と manifest が同じ色', () => {
     const html = readFileSync('index.html', 'utf8');
-    expect([...html.matchAll(/name="theme-color" content="(#\w+)"/g)].map((m) => m[1])).toEqual([light.surface, dark.surface]);
+    expect([...html.matchAll(/name="theme-color" content="(#\w+)"/g)].map((m) => m[1])).toEqual([light.bar, dark.bar]);
     const manifest = JSON.parse(readFileSync('public/manifest.webmanifest', 'utf8'));
-    expect([manifest.background_color, manifest.theme_color]).toEqual([light.ground, light.surface]);
+    expect([manifest.background_color, manifest.theme_color]).toEqual([light.ground, light.bar]);
   });
   it('明るい背景は、アイコンの地の色と同じ', () => {
     expect(readFileSync('scripts/icons/icon.svg', 'utf8').toLowerCase()).toContain(light.ground);

@@ -2,8 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { closeSheet, openSheet, savedPrefs } from '../support/app.ts';
 
 /** E-33：端末と逆のテーマを選ぶ、開き直す、端末に合わせるに戻す（F-44、03 §3.1.1） */
-const LIGHT = { ground: 'rgb(253, 231, 195)', scheme: 'light', bar: '#fffdf9' };
-const DARK = { ground: 'rgb(23, 18, 11)', scheme: 'dark', bar: '#221a10' };
+const LIGHT = { ground: 'rgb(253, 231, 195)', scheme: 'light', bar: '#9a5b00' };
+const DARK = { ground: 'rgb(31, 26, 20)', scheme: 'dark', bar: '#1f1a14' };
 const look = (page: Page) =>
   page.evaluate(() => {
     const s = getComputedStyle(document.documentElement);

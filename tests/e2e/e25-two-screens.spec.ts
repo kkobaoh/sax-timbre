@@ -69,6 +69,6 @@ test.describe('広い画面・暗い設定', () => {
     expect(metronome!.x).toBe(record!.x);
     expect(metronome!.y).toBeLessThan(record!.y);
     expect(await overflowX(page)).toBeLessThanOrEqual(0);
-    expect(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)).toBe('rgb(23, 18, 11)');
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)).toBe('rgb(31, 26, 20)');
   });
 });

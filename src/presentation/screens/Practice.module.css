@@ -8,7 +8,7 @@
 .toggle { min-width: 96px; }
 .seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); background: var(--soft); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
 .seg button { min-height: 42px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--ink-sub); }
-.seg button[aria-pressed='true'] { background: var(--surface); color: var(--mine); font-weight: 700; box-shadow: 0 0 0 1px var(--mine); }
+.seg button[aria-pressed='true'] { background: var(--fill); color: var(--on-fill); font-weight: 700; }
 .condition { display: flex; align-items: center; gap: 8px; }
 .condition label { font-size: 13px; color: var(--ink-sub); white-space: nowrap; }
 .condition select { min-width: 0; min-height: 44px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 0 8px; font-size: 16px; font-weight: 700; }
@@ -39,13 +39,13 @@
 .beats { list-style: none; margin: 0; padding: 0; display: flex; gap: calc(3 * var(--u)); align-items: center; }
 .beats li { width: calc(9 * var(--u)); height: calc(9 * var(--u)); border-radius: 50%; background: var(--line); }
 .beats li[data-accent='true'] { width: calc(12 * var(--u)); height: calc(12 * var(--u)); }
-.beats li[aria-current='step'] { background: var(--mine); }
+.beats li[aria-current='step'] { background: var(--plot); }
 .beats li[aria-current='step'][data-accent='true'] { background: var(--target); }
 /* 5・6拍子でも1行に収める */
 .beats:has(li:nth-child(5)) { gap: calc(1.5 * var(--u)); }
 .beats:has(li:nth-child(5)) li { width: calc(7 * var(--u)); height: calc(7 * var(--u)); }
 .beats:has(li:nth-child(5)) li[data-accent='true'] { width: calc(10 * var(--u)); height: calc(10 * var(--u)); }
-@keyframes bigBeat { from { background: var(--mine); } to { background: var(--line); } }
+@keyframes bigBeat { from { background: var(--plot); } to { background: var(--line); } }
 .beats li[aria-current='step']:only-child { animation: bigBeat 300ms ease-out forwards; }
 .liveBody .reading { display: contents; }
 .liveBody .right { display: contents; text-align: center; }
