@@ -5,7 +5,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { encodeWav16 } from './wav.ts';
-import { harmonicTone, type HarmonicToneSpec } from '../../src/domain/testing/synth.ts';
+import { harmonicTone, slurredTone, type HarmonicToneSpec } from '../../src/domain/testing/synth.ts';
 import { clickSamples } from '../../src/domain/metronome/click.ts';
 import { concat, hardClip, hz, silence, tone } from './synth.ts';
 
@@ -35,6 +35,16 @@ const withClicks = (x: Float32Array): Float32Array => {
   return y;
 };
 
+/** つなげて吹く：実音 MIDI 番号を1音 sec 秒ずつ。cents は音ごとのずれ */
+const slur = (midis: number[], sec: number, cents: number[] = []) =>
+  slurredTone({
+    fs: FS, seconds: midis.length * sec, peak: 0.4, noiseDb: -62,
+    hzAt: (t) => {
+      const k = Math.min(midis.length - 1, Math.floor(t / sec));
+      return hz(midis[k]!) * 2 ** ((cents[k] ?? 0) / 1200);
+    },
+  });
+
 const fixtures: Record<string, Float32Array> = {
   // E-01、M0の疑似マイク確認：無音2秒＋持続音10秒
   'tone-10s.wav': concat(silence(2, FS), tone({ f0: hz(BB3), seconds: 10, peak: 0.4, noiseDb: -50 }, FS)),
@@ -52,6 +62,12 @@ const fixtures: Record<string, Float32Array> = {
   'three-takes-vibrato.wav': threeTakes({ pitchVibrato: { cents: 20, hz: 5 } }),
   // E-26：メトロノームの音が混ざった持続音
   'tone-with-clicks.wav': withClicks(concat(silence(2, FS), note(20))),
+  // E-29：ひと息で3音、その後に1音ずつ3回（3テイクを超える）
+  'longtone.wav': concat(silence(4, FS), slur([58, 57, 56], 2), ...[55, 54, 53].flatMap((m) => [silence(1, FS), slur([m], 2)]), silence(2, FS)),
+  // E-30：繰り返し流して2回練習する。+10 と −10 セント
+  'longtone-short.wav': concat(silence(4, FS), slur([58, 57], 2, [10, -10]), silence(2, FS)),
+  // E-31：1音目だけ割れる
+  'longtone-clip.wav': concat(silence(4, FS), hardClip(slur([58], 2), 4), silence(1, FS), slur([57], 2), silence(2, FS)),
   // E-19：既知の倍音比の音5秒＋無音3秒（先頭に無音2秒）
   'harmonics-known.wav': concat(silence(2, FS), note(5, { amplitudesDb: KNOWN_HARMONICS_DB }), silence(3, FS)),
 };

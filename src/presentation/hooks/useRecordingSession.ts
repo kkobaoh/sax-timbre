@@ -56,6 +56,7 @@ export type SessionState =
 export function useRecordingSession(useCases: RecordingUseCases, context: CaptureContext) {
   const [state, setState] = useState<SessionState>({ kind: 'mic-off' });
   const [level, setLevel] = useState<LevelReading | null>(null);
+  const [mic, setMic] = useState<OpenedMicrophone | null>(null);
   const [realtime, setRealtime] = useState<RealtimeState>(EMPTY_REALTIME);
   const recorderRef = useRef<Recorder | null>(null);
   const stopRealtimeRef = useRef<(() => void) | null>(null);
@@ -101,6 +102,7 @@ export function useRecordingSession(useCases: RecordingUseCases, context: Captur
     dispose();
     const recorder = useCases.createRecorder(r.mic);
     recorderRef.current = recorder;
+    setMic(r.mic);
     const base = { mic: recorder.micSettings, sampleRate: recorder.sampleRate };
     recorder.onLevel(setLevel);
     recorder.onProgress((seconds) => setState((s) => (s.kind === 'capturing' ? { ...s, seconds } : s)));
@@ -156,5 +158,5 @@ export function useRecordingSession(useCases: RecordingUseCases, context: Captur
     setState((s) => (s.kind === 'result' && s.recording === recording ? { ...s, saved } : s));
   }, [state, useCases]);
 
-  return { state, level, realtime, turnOn, start, stop, cancel, backToListening, save };
+  return { state, mic, level, realtime, turnOn, start, stop, cancel, backToListening, save };
 }

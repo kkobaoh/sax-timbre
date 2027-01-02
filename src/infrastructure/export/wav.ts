@@ -1,9 +1,8 @@
 /** WAV（RIFF、PCM 16bit、モノラル）の書き出しと読み込み。純粋関数 */
 
-/** −1〜1 の音声を16bit PCMのWAVにする。±1を超える値は丸める */
-export function encodeWav16(samples: Float32Array, sampleRate: number): Uint8Array {
-  const dataBytes = samples.length * 2;
-  const buf = new ArrayBuffer(44 + dataBytes);
+/** 音声の前に置く44バイトのヘッダ。dataBytes は音声のバイト数 */
+export function wavHeader16(dataBytes: number, sampleRate: number): Uint8Array<ArrayBuffer> {
+  const buf = new ArrayBuffer(44);
   const v = new DataView(buf);
   const ascii = (off: number, s: string) => {
     for (let i = 0; i < s.length; i++) v.setUint8(off + i, s.charCodeAt(i));
@@ -21,11 +20,20 @@ export function encodeWav16(samples: Float32Array, sampleRate: number): Uint8Arr
   v.setUint16(34, 16, true);
   ascii(36, 'data');
   v.setUint32(40, dataBytes, true);
+  return new Uint8Array(buf);
+}
+
+/** −1〜1 の音声を16bit PCMのWAVにする。±1を超える値は丸める */
+export function encodeWav16(samples: Float32Array, sampleRate: number): Uint8Array {
+  const dataBytes = samples.length * 2;
+  const out = new Uint8Array(44 + dataBytes);
+  out.set(wavHeader16(dataBytes, sampleRate));
+  const v = new DataView(out.buffer);
   for (let i = 0; i < samples.length; i++) {
     const x = Math.max(-1, Math.min(1, samples[i] ?? 0));
     v.setInt16(44 + i * 2, Math.round(x < 0 ? x * 0x8000 : x * 0x7fff), true);
   }
-  return new Uint8Array(buf);
+  return out;
 }
 
 export type DecodedWav = { sampleRate: number; channels: number; samples: Float32Array };

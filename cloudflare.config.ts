@@ -5,6 +5,10 @@ export default defineConfig({
   worker: {
     name: 'sax-timbre',
     compatibilityDate: '2026-12-01',
+    // 3つとも省かない。省くとデプロイのたびに初期値になり、止めた workers.dev の本番URLが有効に戻ることがある
+    domains: [{ hostname: 'sax.kkobaoh.com', production: true, previews: false }],
+    workersDev: false,
+    previewUrls: true,
     assets: {
       notFoundHandling: 'single-page-application',
     },

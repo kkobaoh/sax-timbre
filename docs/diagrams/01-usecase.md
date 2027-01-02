@@ -29,7 +29,7 @@ flowchart LR
   teacher[["先生など"]]
   mic[["マイク"]]
   storage[["端末の保存領域"]]
-  subgraph app["サックス音色解析アプリ"]
+  subgraph app["Sax Timbre"]
     direction TB
     r1(["R1：録音の質を確かめる"])
     r1b(["R1b：その場で音を見る"])

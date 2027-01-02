@@ -125,6 +125,9 @@ interface IdGenerator { newId(): string }
 ## 8.6 配信
 - `cloudflare.config.ts`：静的アセットのみ。`assets.notFoundHandling = "single-page-application"`（Viteプラグインv2は `wrangler.jsonc` を読まないため、Cloudflare公式の移行コマンドで置き換えた）
 - デプロイは GitHub Actions。`main` への push で、E2Eで確かめたビルド成果物をビルドし直さずに `cf deploy --prebuilt` で送る（ハッシュでテスト時と同じことを確かめる）。APIトークンは GitHub の environment `production` のシークレット。Cloudflare の Workers Builds は使わない（2026-12-17 に切り替え）。手元からは `npm run deploy` でも出せる
+- 公開の状態（2027-01-01）：本番は `https://sax.kkobaoh.com` だけ。`workers.dev` の本番URLは止め、試し用のURLだけに使う。`cloudflare.config.ts` の `domains`・`workersDev`・`previewUrls` に書き、デプロイのたびに同じ状態にする（省くと初期値になり、止めたURLが戻ることがある）
+- ログ：リポジトリが公開なので、デプロイのログは `workers.dev` のURLとメールアドレスを隠して出す
+- 試し用のURL：`claude/**` への push では、テストが通った同じビルド成果物を `cf workers versions create --preview-alias` で送る。公開はしない（公開中の版の番号が前後で同じことを確かめる）。URLは `workers.dev` の下にあり、ブランチごとに決まる（形は README）。ログと要約にはURLを出さず、名前だけを出す。公開中のものとオリジンが違うので、録音と設定の保存場所は分かれる。URLは誰でも開ける
 - ヘッダ（`public/_headers`）：`Content-Security-Policy: default-src 'self'; connect-src 'self'; media-src 'self' blob:; worker-src 'self' blob:`、`Permissions-Policy: microphone=(self)`
 - HTTPS 必須（マイク）。公開前の実機確認はUSB接続のポート転送で `localhost` として開く（[10-plan.md](10-plan.md) §10.4）
 - 本番に出る前に全E2Eが通っていること：デプロイのジョブはテストのジョブが成功したときだけ動く。加えて `main` はブランチ保護でCIが緑のプルリクエストだけを受け付ける

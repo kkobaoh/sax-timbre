@@ -21,12 +21,13 @@ type Props = {
   settingName: (id: string | null) => string;
   styleName: (id: string | null) => string;
   onOpenLab: () => void;
+  onOpenLongTones: () => void;
 };
 
 type Opened = { recording: Recording; samples: Float32Array; analysis: AnalysisResult | 'pending' | 'failed' };
 
 /** 分析画面の一覧（03 §3.4）。保存した録音を開いて結果を見る */
-export function HistoryScreen({ useCases, player, settingName, styleName, onOpenLab }: Props) {
+export function HistoryScreen({ useCases, player, settingName, styleName, onOpenLab, onOpenLongTones }: Props) {
   const [filter, setFilter] = useState<WrittenNote | 'all'>('all');
   const [items, setItems] = useState<Recording[] | null>(null);
   const [opened, setOpened] = useState<Opened | null>(null);
@@ -79,6 +80,7 @@ export function HistoryScreen({ useCases, player, settingName, styleName, onOpen
         <button type="button" className={panel.textButton} onClick={onOpenLab}>検証ラボ</button>
       </header>
       <main className={styles.main}>
+        <button type="button" className={panel.secondary} onClick={onOpenLongTones}>ロングトーンの記録</button>
         <h2 className={panel.title}>保存した録音</h2>
         <StorageNote />
         <div className={panel.field}>

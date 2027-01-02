@@ -3,11 +3,11 @@ import type { MetronomeState } from '../hooks/useMetronome.ts';
 import styles from './Panel.module.css';
 
 /** 拍の表示：今の拍を光らせる */
-function BeatDots({ m }: { m: MetronomeState }) {
+export function BeatDots({ m, className = styles.beatDots }: { m: MetronomeState; className?: string }) {
   const n = m.settings.beatsPerBar;
   const current = m.running && m.beat ? m.beat.beatInBar : -1;
   return (
-    <ol className={styles.beatDots} aria-label="拍">
+    <ol className={className} aria-label="拍">
       {Array.from({ length: n }, (_, i) => (
         // 拍子「なし」は点が1つだけなので、毎拍作り直して光り直させる
         <li key={n === 1 ? `beat${m.count}` : i} aria-current={current === i ? 'step' : undefined} data-accent={n > 1 && i === 0 ? 'true' : undefined}>

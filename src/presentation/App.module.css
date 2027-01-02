@@ -11,3 +11,6 @@
 }
 .nav button[aria-current='page'] { color: var(--mine); font-weight: 700; border-top-color: var(--mine); }
 .loading { padding: 24px; color: var(--ink-sub); }
+/* すぐ終わるときは出さない（別のタブが DB の移行を止めているときだけ長くなる） */
+.loadingHint { display: block; margin-top: 8px; font-size: 14px; opacity: 0; animation: showHint 0s 3s forwards; }
+@keyframes showHint { to { opacity: 1; } }

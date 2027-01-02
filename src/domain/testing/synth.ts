@@ -64,3 +64,38 @@ export function concat(...parts: Float32Array[]): Float32Array {
 }
 
 export const cents = (f: number, ref: number) => 1200 * Math.log2(f / ref);
+
+/** 高さが時間で変わる1本の音（つなげて吹く半音階など）。hzAt が null の間は無音 */
+export function slurredTone(s: { fs: number; seconds: number; hzAt: (t: number) => number | null; harmonics?: number; peak?: number; noiseDb?: number }): Float32Array {
+  const n = Math.round(s.seconds * s.fs);
+  const count = s.harmonics ?? 6;
+  const amps = Array.from({ length: count }, (_, i) => 10 ** ((-6 * i) / 20));
+  const norm = (s.peak ?? 0.4) / amps.reduce((a, b) => a + b, 0);
+  const noise = s.noiseDb === undefined ? 0 : Math.sqrt(3) * 10 ** (s.noiseDb / 20);
+  const out = new Float32Array(n);
+  const block = 48; // 高さは1 msごとに更新する
+  let base = 0, seed = 7, f: number | null = null, gain = 0;
+  for (let i = 0; i < n; i++) {
+    if (i % block === 0) f = s.hzAt(i / s.fs);
+    gain += ((f === null ? 0 : 1) - gain) * 0.005; // 約4 msで立ち上げ・立ち下げ
+    base += (2 * Math.PI * (f ?? 200)) / s.fs;
+    let y = 0;
+    for (let h = 0; h < count; h++) y += amps[h]! * Math.sin((h + 1) * base);
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    out[i] = y * norm * gain + noise * ((seed / 2147483648) * 2 - 1);
+  }
+  return out;
+}
+
+/** 不規則な揺れ（セント）。なめらかな乱数で、標準偏差を sd にそろえる */
+export function irregularCents(seconds: number, sd: number, seed = 1, stepSec = 0.08): (t: number) => number {
+  let s = seed;
+  const rnd = () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; };
+  const v = Array.from({ length: Math.ceil(seconds / stepSec) + 2 }, () => Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(2 * Math.PI * rnd()));
+  const m = v.reduce((a, b) => a + b, 0) / v.length;
+  const d = Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / v.length);
+  return (t) => {
+    const x = t / stepSec, i = Math.min(v.length - 2, Math.floor(x));
+    return (((v[i]! * (1 - (x - i)) + v[i + 1]! * (x - i)) - m) / d) * sd;
+  };
+}

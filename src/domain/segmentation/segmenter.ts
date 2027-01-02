@@ -48,7 +48,12 @@ export function backgroundLevel(
 
 export class Segmenter {
   private readonly frame: number;
-  private readonly threshold: number;
+  private threshold: number;
+  private readonly params: SegmentationParams;
+  /** 吹いていない間に背景音を測り直す（ロングトーン用の画面、15 §15.3） */
+  private readonly remeasures: boolean;
+  /** 吹いていない間の、しきい値より小さいフレーム（直近1秒） */
+  private idle: number[] = [];
   private readonly onsetFrames: number;
   private readonly offsetFrames: number;
   private readonly minTake: number;
@@ -63,8 +68,10 @@ export class Segmenter {
   private takeStart = 0;
   private readonly counted: Take[] = [];
 
-  constructor(fs: number, p: SegmentationParams, backgroundDb: number) {
+  constructor(fs: number, p: SegmentationParams, backgroundDb: number, opts: { remeasureBackground?: boolean } = {}) {
+    this.remeasures = opts.remeasureBackground ?? false;
     this.frame = Math.max(1, Math.round(p.frameSec * fs));
+    this.params = p;
     this.threshold = backgroundDb + p.aboveBackgroundDb;
     this.onsetFrames = Math.max(1, Math.round(p.onsetHoldSec / p.frameSec));
     this.offsetFrames = Math.max(1, Math.round(p.offsetHoldSec / p.frameSec));
@@ -119,7 +126,10 @@ export class Segmenter {
           this.belowRun = 0;
           events.push({ type: 'take-started', start: this.takeStart });
         }
-      } else this.aboveRun = 0;
+      } else {
+        this.aboveRun = 0;
+        if (this.remeasures) this.remeasure(db);
+      }
       return;
     }
     if (!above) {
@@ -129,11 +139,20 @@ export class Segmenter {
     } else this.belowRun = 0;
   }
 
+  /** 切れ間の中央値を新しい背景音にする。0.3秒分たまるまでは前の値のまま */
+  private remeasure(db: number): void {
+    const perSec = Math.round(1 / this.params.frameSec);
+    this.idle.push(db);
+    if (this.idle.length > perSec) this.idle.shift();
+    if (this.idle.length >= 0.3 * perSec) this.threshold = clampBackground(percentile(this.idle, 50), this.params) + this.params.aboveBackgroundDb;
+  }
+
   private endTake(end: number): SegmentEvent {
     const take = { start: this.takeStart, end };
     const counted = end - this.takeStart >= this.minTake;
     if (counted) this.counted.push(take);
     this.inTake = false;
+    this.idle = [];
     this.aboveRun = 0;
     this.belowRun = 0;
     return { type: 'take-ended', take, counted };

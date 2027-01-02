@@ -33,6 +33,7 @@ type Props = {
   onCloseFirstGuide: () => void;
   onOpenSheet: (sheet: 'note' | 'setting' | 'style') => void;
   metronome: MetronomeState;
+  onOpenLongTone: () => void;
 };
 
 /** 録音画面（03-screens.md §3.1） */
@@ -71,6 +72,10 @@ export function RecordScreen(p: Props) {
         <MetronomeStrip m={p.metronome} inline />
 
         <MicGate state={state} purpose="録音する" onTurnOn={p.onTurnOn} onOpenAnalysis={p.onOpenAnalysis} />
+
+        {!capturing && state.kind !== 'result' && (
+          <button type="button" className={panel.secondary} onClick={p.onOpenLongTone}>半音ずつ下げるロングトーン</button>
+        )}
 
         {state.kind === 'result' && (
           <section className={panel.panel} aria-labelledby="done-title">

@@ -34,6 +34,30 @@ function sliceTrack(whole: Track, from: number, to: number): Track {
   return { hop: whole.hop, window: whole.window, values, offset: first * whole.hop };
 }
 
+/** 安定区間の倍音・明るさ・息の成分。高さの取れたフレームがなければ null */
+export function steadyHarmonics(x: Float32Array, fs: number, steady: Take, pt: Track, p: AnalysisParams): Pick<TakeMetrics, 'harmonicsDb' | 'brightness' | 'hnrDb'> | null {
+  // FFTフレームの中心時刻のピッチを使う
+  const n = p.fftSize;
+  const w = hann(n);
+  const sumE = Array(HARMONIC_COUNT).fill(0) as number[];
+  let sumBand = 0, sumHarm = 0, frames = 0;
+  for (let s = steady.start; s + n <= steady.end; s += p.fftHop) {
+    const center = s + n / 2;
+    const idx = Math.round((center - (pt.offset ?? 0) - pt.window / 2) / pt.hop);
+    const f0 = pt.values[Math.min(pt.values.length - 1, Math.max(0, idx))];
+    if (f0 == null) continue;
+    const spec = powerSpectrum(x.subarray(s, s + n), n, w);
+    const e = harmonicEnergies(spec, fs, n, f0, p.harmonicBandwidth);
+    e.forEach((v, i) => (sumE[i]! += v));
+    sumHarm += e.reduce((a, b) => a + b, 0);
+    sumBand += bandEnergy(spec, fs, n, p.noiseBandLow * f0, p.noiseBandHigh * f0);
+    frames++;
+  }
+  if (frames === 0) return null;
+  const avg = sumE.map((v) => v / frames);
+  return { harmonicsDb: harmonicBalanceDb(avg), brightness: brightness(avg), hnrDb: hnrDb(sumHarm / frames, sumBand / frames, p.hnrMaxDb) };
+}
+
 function analyzeTake(x: Float32Array, fs: number, take: Take, index: number, target: number, p: AnalysisParams, whole: Track): TakeMetrics {
   const steady = { start: take.start + Math.round(p.onsetTrimSec * fs), end: take.end - Math.round(p.offsetTrimSec * fs) };
   const base: TakeMetrics = {
@@ -52,30 +76,7 @@ function analyzeTake(x: Float32Array, fs: number, take: Take, index: number, tar
     base.wrongNote = Math.abs(1200 * Math.log2(base.f0Hz / target)) >= p.wrongNoteCents;
   }
 
-  // 倍音：FFTフレームの中心時刻のピッチを使う
-  const n = p.fftSize;
-  const w = hann(n);
-  const sumE = Array(HARMONIC_COUNT).fill(0) as number[];
-  let sumBand = 0, sumHarm = 0, frames = 0;
-  for (let s = steady.start; s + n <= steady.end; s += p.fftHop) {
-    const center = s + n / 2;
-    const idx = Math.round((center - (pt.offset ?? 0) - pt.window / 2) / pt.hop);
-    const f0 = pt.values[Math.min(pt.values.length - 1, Math.max(0, idx))];
-    if (f0 == null) continue;
-    const spec = powerSpectrum(x.subarray(s, s + n), n, w);
-    const e = harmonicEnergies(spec, fs, n, f0, p.harmonicBandwidth);
-    e.forEach((v, i) => (sumE[i]! += v));
-    const harm = e.reduce((a, b) => a + b, 0);
-    sumHarm += harm;
-    sumBand += bandEnergy(spec, fs, n, p.noiseBandLow * f0, p.noiseBandHigh * f0);
-    frames++;
-  }
-  if (frames > 0) {
-    const avg = sumE.map((v) => v / frames);
-    base.harmonicsDb = harmonicBalanceDb(avg);
-    base.brightness = brightness(avg);
-    base.hnrDb = hnrDb(sumHarm / frames, sumBand / frames, p.hnrMaxDb);
-  }
+  Object.assign(base, steadyHarmonics(x, fs, steady, pt, p));
 
   if (pt.values.length === 0 || valid.length / pt.values.length < p.minValidRatio) {
     return { ...base, levelSdDb: null, excluded: 'pitch-undetermined' };
