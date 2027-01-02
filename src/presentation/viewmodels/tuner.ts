@@ -1,9 +1,9 @@
 import { readingFor, type Judgement } from '../../domain/tuner/realtimeTuner.ts';
 
 const JUDGEMENT_TEXT: Record<Judgement, string> = {
-  'in-tune': '合っている',
-  'slightly-high': 'もう少し（高い）',
-  'slightly-low': 'もう少し（低い）',
+  'in-tune': '合っています',
+  'slightly-high': '少し高い',
+  'slightly-low': '少し低い',
   high: '高い',
   low: '低い',
 };
@@ -12,8 +12,8 @@ export type TunerView =
   | { kind: 'silent' }
   | {
       kind: 'note';
+      letter: string;
       solfege: string;
-      written: string;
       concert: string;
       centsText: string;
       cents: number;
@@ -23,21 +23,25 @@ export type TunerView =
       needle: number;
     };
 
-/** 符号つきのセント値（マイナスは全角の記号） */
-export function formatCents(c: number, digits = 0): string {
+/** 符号つきの数（マイナスは全角の記号） */
+export function signed(c: number, digits = 0): string {
   const v = Number(c.toFixed(digits));
   const sign = v > 0 ? '+' : v < 0 ? '−' : '±';
-  return `${sign}${Math.abs(v).toFixed(digits)} セント`;
+  return `${sign}${Math.abs(v).toFixed(digits)}`;
 }
+
+export const formatCents = (c: number, digits = 0): string => `${signed(c, digits)} セント`;
 
 export function tunerView(hz: number | null, a4Hz: number): TunerView {
   if (hz === null) return { kind: 'silent' };
   const r = readingFor(hz, a4Hz);
   return {
     kind: 'note',
-    ...r.label,
+    letter: r.label.letter,
+    solfege: r.label.solfege,
+    concert: r.label.concert,
     cents: r.cents,
-    centsText: formatCents(r.cents),
+    centsText: signed(r.cents),
     judgement: r.judgement,
     judgementText: JUDGEMENT_TEXT[r.judgement],
     needle: Math.min(1, Math.max(0, (r.cents + 50) / 100)),

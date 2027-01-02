@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { closeSheet, openSheet } from '../support/app.ts';
 import { fakeMicLaunchOptions } from '../support/fakeMic.ts';
 import { finish, openLongTone, resultRows } from '../support/longtone.ts';
 
@@ -14,9 +15,11 @@ test('E-31 画面を消さない機能がなくても動き、割れた音だけ
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await openLongTone(page);
-  await page.getByRole('switch', { name: '録音中も音を鳴らす' }).check();
-  await page.getByRole('button', { name: '始める' }).click();
-  const main = page.getByRole('main', { name: '練習中' });
+  const sheet = await openSheet(page, '拍子・音量', '拍子・音量');
+  await sheet.getByRole('switch', { name: '録音中も音を鳴らす' }).check();
+  await closeSheet(sheet);
+  await page.getByRole('button', { name: 'ロングトーンを始める' }).click();
+  const main = page.getByRole('main', { name: '録音中' });
   await expect(main).toContainText('音割れしています', { timeout: 10_000 });
   await expect(main).toContainText('2音目を録音中', { timeout: 10_000 });
   await expect(main).toContainText('音割れがありました');

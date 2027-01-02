@@ -1,15 +1,19 @@
 .screen { flex: 1; display: flex; flex-direction: column; }
 .nav {
   position: sticky; bottom: 0;
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
-  height: 64px; background: var(--surface); border-top: 1px solid var(--line);
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  height: var(--nav-h); z-index: 2; background: var(--bar); border-top: 1px solid var(--bar-line);
+  /* 幅の広い画面でも、帯は端まで塗る */
+  box-shadow: 0 0 0 100vmax var(--bar); clip-path: inset(0 -100vmax);
   padding-bottom: env(safe-area-inset-bottom);
 }
 .nav button {
   border: 0; border-top: 3px solid transparent; background: transparent;
-  font-size: 13px; padding: 0; color: #374151;
+  font-size: 15px; padding: 0; color: var(--on-bar);
 }
-.nav button[aria-current='page'] { color: var(--mine); font-weight: 700; border-top-color: var(--mine); }
+.nav button:disabled { opacity: 0.45; }
+.nav button[aria-current='page'] { font-weight: 700; border-top-color: var(--on-bar); }
+.nav button:focus-visible { outline-color: var(--on-bar); outline-offset: -5px; }
 .loading { padding: 24px; color: var(--ink-sub); }
 /* すぐ終わるときは出さない（別のタブが DB の移行を止めているときだけ長くなる） */
 .loadingHint { display: block; margin-top: 8px; font-size: 14px; opacity: 0; animation: showHint 0s 3s forwards; }

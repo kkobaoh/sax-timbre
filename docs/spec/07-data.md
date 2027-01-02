@@ -59,6 +59,7 @@ type Preferences = {
   labAssignment: { note: WrittenNote; a: string; b: string; control: string } | null; // 吹き方IDの割り当て
   metronome: { bpm: number; beatsPerBar: number; volume: number; soundWhileRecording: boolean }; // 初期値 60・4・0.6・false（14-metronome.md）
   guideSeen: boolean;                             // 初回の使い方の案内を閉じたか。初期値 false（03 §3.6）
+  theme: 'system' | 'light' | 'dark';             // 画面の色。初期値 'system'（03 §3.1.1）
 };
 ```
 

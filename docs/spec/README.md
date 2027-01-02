@@ -20,6 +20,6 @@
 | [12-lab.md](12-lab.md) | 検証ラボ（ブラウザ上での指標の試行錯誤） |
 | [13-listen.md](13-listen.md) | 倍音を変えて聴く（録音の加工と合成） |
 | [14-metronome.md](14-metronome.md) | メトロノーム |
-| [15-longtone.md](15-longtone.md) | ロングトーン用の画面 |
+| [15-longtone.md](15-longtone.md) | ロングトーン |
 
 図（ユースケース図・システム構成図・ドメインモデル図・オブジェクト図）は [../diagrams/](../diagrams/README.md)。

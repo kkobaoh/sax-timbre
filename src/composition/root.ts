@@ -22,6 +22,7 @@ import { requestPersistence } from '../infrastructure/storage/db.ts';
 import { CryptoIdGenerator, IdbLongToneRepository, IdbPlayingStyleRepository, IdbRecordingRepository, IdbSettingRepository } from '../infrastructure/storage/IdbRepositories.ts';
 import { IdbPreferencesStore } from '../infrastructure/storage/IdbPreferencesStore.ts';
 import { SystemClock, SystemTimer } from '../infrastructure/system/SystemClock.ts';
+import { applyTheme } from '../infrastructure/system/applyTheme.ts';
 import { WebScreenWakeLock } from '../infrastructure/system/WebScreenWakeLock.ts';
 import { WorkerLongToneAnalyzer } from '../infrastructure/worker/WorkerLongToneAnalyzer.ts';
 import { runConcurrently, WorkerAnalyzer } from '../infrastructure/worker/WorkerAnalyzer.ts';
@@ -115,6 +116,7 @@ export function composeApp(): AppDependencies {
     player,
     metronome,
     preferences: {
+      applyTheme,
       load: () => prefsStore.load(),
       update: (current, patch) => updatePreferences(prefsStore, current, patch),
       requestPersistence,

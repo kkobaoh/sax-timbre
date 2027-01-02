@@ -16,6 +16,11 @@ describe('設定', () => {
     expect(withDefaults({ referencePitchHz: 440 }).guideSeen).toBe(false);
     expect(withDefaults({ guideSeen: true }).guideSeen).toBe(true);
   });
+  it('テーマがない・知らない値なら、端末に合わせる', () => {
+    expect(withDefaults({ referencePitchHz: 440 }).theme).toBe('system');
+    expect(withDefaults({ theme: 'sepia' as never }).theme).toBe('system');
+    expect(withDefaults({ theme: 'dark' }).theme).toBe('dark');
+  });
   it('メトロノームの設定がない古い保存にも初期値を補い、範囲外はそろえる', () => {
     expect(withDefaults({ referencePitchHz: 440 }).metronome).toEqual({ bpm: 60, beatsPerBar: 4, volume: 0.6, soundWhileRecording: false });
     expect(withDefaults({ metronome: { bpm: 10, beatsPerBar: 3, volume: 0.2, soundWhileRecording: true } }).metronome).toEqual({ bpm: 30, beatsPerBar: 3, volume: 0.2, soundWhileRecording: true });

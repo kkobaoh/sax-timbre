@@ -20,8 +20,8 @@ test('E-03 マイクを拒否する', async ({ page }) => {
   await denied.getByRole('button', { name: '分析を開く' }).click();
   await expect(page.getByRole('heading', { level: 1, name: '分析' })).toBeVisible();
 
-  // 録音画面に戻ると、拒否の状態のまま
-  await page.getByRole('navigation', { name: '画面の切り替え' }).getByRole('button', { name: '録音' }).click();
+  // 練習画面に戻ると、拒否の状態のまま
+  await page.getByRole('navigation', { name: '画面の切り替え' }).getByRole('button', { name: '練習' }).click();
   await expect(denied).toBeVisible();
 
   // 許可してから再試行すると、マイクがオンになる

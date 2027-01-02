@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openTab, savedPrefs } from '../support/app.ts';
+import { closeSheet, openSheet, openTab, savedPrefs } from '../support/app.ts';
 
 /** E-27：初めての人への使い方の案内と、録音が消える場合の注意書き（F-35、F-37） */
 test('E-27 使い方の案内を閉じ、後からも読む', async ({ page }) => {
@@ -17,23 +17,14 @@ test('E-27 使い方の案内を閉じ、後からも読む', async ({ page }) =
   await expect(page.getByRole('button', { name: 'マイクをオンにする' })).toBeVisible();
   await expect(guide).toHaveCount(0);
 
-  for (const tab of ['録音', 'チューナー'] as const) {
-    await openTab(page, tab);
-    await page.getByRole('button', { name: '使い方' }).click();
-    const sheet = page.getByRole('dialog', { name: '使い方' });
-    await expect(sheet).toContainText('余裕あり');
-    await sheet.getByRole('button', { name: '閉じる' }).click();
-    await expect(sheet).toHaveCount(0);
-  }
+  const sheet = await openSheet(page, '使い方', '使い方');
+  await expect(sheet).toContainText('余裕あり');
+  await closeSheet(sheet);
 
-  // 準備中の音は選べず、使う人向けの言葉で説明する
-  await openTab(page, '録音');
-  await page.getByRole('button', { name: /真ん中のソ/ }).click();
-  const notes = page.getByRole('dialog', { name: '音の選択' });
-  await expect(notes).toContainText('今使えるのは真ん中のソだけです');
-  await expect(notes).not.toContainText('MVP');
-  for (const n of [/低いレ/, /高いラ/]) await expect(notes.getByRole('button', { name: n })).toBeDisabled();
-  await notes.getByRole('button', { name: '閉じる' }).click();
+  // 準備中の音は選べない
+  const notes = page.getByLabel('音', { exact: true });
+  await expect(notes.locator('option:checked')).toHaveText('G4（真ん中のソ）');
+  for (const n of ['D4（低いレ） 準備中', 'A5（高いラ） 準備中']) await expect(notes.locator('option', { hasText: n })).toBeDisabled();
 
   await openTab(page, '分析');
   await expect(page.getByText('ブラウザのデータを消すと、録音も消えます')).toBeVisible();

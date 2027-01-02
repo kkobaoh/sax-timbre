@@ -11,7 +11,7 @@ describe('チューナー', () => {
   it('+20セントの真ん中のソ：音名と +20 セント、もう少し（高い）', () => {
     const f = targetHz('G4', 442) * 2 ** (20 / 1200);
     const r = readingFor(f, 442);
-    expect(r.label).toEqual({ solfege: 'ソ', written: 'G4', concert: 'B♭3' });
+    expect(r.label).toEqual({ letter: 'G', solfege: 'ソ', written: 'G4', concert: 'B♭3' });
     expect(r.cents).toBeCloseTo(20, 6);
     expect(r.judgement).toBe('slightly-high');
   });

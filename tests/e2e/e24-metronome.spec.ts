@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { openTab, savedPrefs } from '../support/app.ts';
+import { closeSheet, openSheet, openTab, savedPrefs } from '../support/app.ts';
 import { fakeMicLaunchOptions } from '../support/fakeMic.ts';
 
 /**
@@ -15,11 +15,12 @@ const tempo = async (page: Page) => Number(await panel(page).getByLabel('テン�
 test('E-24 メトロノームがテンポどおりに鳴り、録音中は音だけ止まる', async ({ page }) => {
   test.setTimeout(60_000);
   await page.goto('/');
-  await openTab(page, 'メトロノーム');
   // マイクがオフでも使える。初期値は 60 BPM・4拍子
   await expect(panel(page)).toBeVisible();
   expect(await tempo(page)).toBe(60);
-  await panel(page).getByLabel('テンポのスライダー').fill('120');
+  const fine = await openSheet(page, '拍子・音量', '拍子・音量');
+  await fine.getByLabel('テンポのスライダー').fill('120');
+  await closeSheet(fine);
   expect(await tempo(page)).toBe(120);
   await panel(page).getByRole('button', { name: 'テンポを1上げる' }).click();
   await panel(page).getByRole('button', { name: 'テンポを1下げる' }).click();
@@ -37,29 +38,28 @@ test('E-24 メトロノームがテンポどおりに鳴り、録音中は音だ
   await expect(panel(page).locator('li[aria-current="step"]')).toHaveCount(1);
 
   // タップ：0.75秒ごとに5回押すと約80 BPM
+  const tapSheet = await openSheet(page, '拍子・音量', '拍子・音量');
   for (let i = 0; i < 5; i++) {
-    await panel(page).getByRole('button', { name: 'タップ' }).click();
+    await tapSheet.getByRole('button', { name: 'タップ' }).click();
     if (i < 4) await page.waitForTimeout(750);
   }
+  await closeSheet(tapSheet);
   expect(Math.abs((await tempo(page)) - 80)).toBeLessThanOrEqual(4);
 
-  // 録音画面に切り替えても鳴り続ける。録音中は音を止め、拍の表示は続ける
-  await openTab(page, '録音');
+  // 録音中は音を止め、拍の表示は続ける
   const strip = page.getByRole('region', { name: '鳴っているメトロノーム' });
   const stripCount = async () => Number(await strip.getAttribute('data-count'));
-  await expect(strip).toHaveAttribute('data-sound', 'on');
   await page.getByRole('button', { name: 'マイクをオンにする' }).click();
   await page.getByRole('button', { name: '録音を始める' }).click();
   await expect(strip).toHaveAttribute('data-sound', 'muted');
-  await expect(strip).toContainText('録音中は音なし');
+  await expect(strip).toContainText('音なし・光だけ');
   const c1 = await stripCount();
   await expect.poll(stripCount, { timeout: 5000 }).toBeGreaterThan(c1 + 1);
   await page.getByRole('button', { name: '中止' }).click();
-  await expect(strip).toHaveAttribute('data-sound', 'on');
 
   // 分析に切り替えても鳴り続け、帯から止められる
   await openTab(page, '分析');
-  await expect(strip).toBeVisible();
+  await expect(strip).toHaveAttribute('data-sound', 'on');
   await strip.getByRole('button', { name: 'メトロノームを止める' }).click();
   await expect(strip).toHaveCount(0);
 
@@ -68,7 +68,6 @@ test('E-24 メトロノームがテンポどおりに鳴り、録音中は音だ
   const bpm = ((await savedPrefs(page))?.metronome as { bpm: number }).bpm;
   expect(Math.abs(bpm - 80)).toBeLessThanOrEqual(4);
   await page.reload();
-  await openTab(page, 'メトロノーム');
   await expect(panel(page)).toBeVisible();
   expect(await tempo(page)).toBe(bpm);
   await expect(panel(page).getByRole('button', { name: 'メトロノームを鳴らす' })).toBeVisible();

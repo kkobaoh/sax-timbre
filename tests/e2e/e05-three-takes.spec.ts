@@ -5,7 +5,7 @@ import { analyzeRecording } from '../../src/domain/metrics/analyze.ts';
 import { DEFAULT_ANALYSIS, DEFAULT_SEGMENTATION } from '../../src/domain/model/params.ts';
 import { segmentAll } from '../../src/domain/segmentation/segmenter.ts';
 import { decodeWav16 } from '../../src/infrastructure/export/wav.ts';
-import { openAndTurnOnMic, openTab, resultValue } from '../support/app.ts';
+import { openAndTurnOnMic, openDetail, openTab, resultValue } from '../support/app.ts';
 import { fakeMicLaunchOptions } from '../support/fakeMic.ts';
 
 /**
@@ -39,12 +39,18 @@ test('E-05 ロングトーン3回で自動停止し、指標が既知の値に�
   // 先頭の無音2秒の中で始めるので、録音開始直前1秒の背景音も取れる（実際の使い方と同じ）
   await page.waitForTimeout(1500);
   await page.getByRole('button', { name: '録音を始める' }).click();
-  await expect(page.locator('strong[aria-label="取れた回数"]')).toHaveText('1/3', { timeout: 15_000 });
-  // 音源のピークは 0.4（約 −8 dBFS）：試し吹きの判定は「余裕あり」
-  await expect(page.getByLabel('試し吹きの判定')).toHaveAttribute('data-verdict', 'ok');
-  await expect(page.getByLabel('試し吹きの判定')).toContainText(/上限まで [78]\.\d dB/);
+  await expect(page.getByRole('list', { name: '取れた回数' }).locator('li[data-state="done"]')).toHaveText([/^1回目 [45]\.\d秒$/], { timeout: 15_000 });
+  // 音源のピークは 0.4（約 −8 dBFS）
+  await expect(page.getByLabel('音割れと余裕')).toHaveText(/^音割れなし・上限まで [78]\.\d dB$/);
   // 停止を押さずに、3回目が終わると自動で結果に移る
-  await expect(page.getByRole('heading', { level: 1, name: '結果' })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('heading', { level: 1, name: '録音の結果' })).toBeVisible({ timeout: 30_000 });
+  const rows = page.getByRole('region', { name: '回ごとの結果' }).getByRole('listitem');
+  await expect(rows).toHaveCount(3, { timeout: 15_000 });
+  await expect(rows.first()).toHaveText(/^1回目 [45]\.\d秒[+−±]\d+\d+\.\d$/);
+  await rows.first().getByRole('button').click();
+  await expect(rows.first().getByRole('button', { pressed: true })).toContainText('止める');
+  await rows.first().getByRole('button').click();
+  await openDetail(page);
   await expect(page.getByText(/・3回$/)).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole('table', { name: '指標の表' })).toBeVisible();
 

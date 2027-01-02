@@ -20,7 +20,7 @@ function GuideBody() {
   );
 }
 
-/** 初めて開いたときに、録音画面の上に出す案内。画面はふさがない */
+/** 初めて開いたときに、練習画面の上に出す案内。画面はふさがない */
 export function FirstGuide({ onClose }: { onClose: () => void }) {
   return (
     <section className={styles.panel} aria-labelledby="first-guide-title">

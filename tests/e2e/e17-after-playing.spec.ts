@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openAndTurnOnMic } from '../support/app.ts';
+import { openAndTurnOnMic, openDetail } from '../support/app.ts';
 import { fakeMicLaunchOptions } from '../support/fakeMic.ts';
 
 /** E-17：高さを揺らした音源で、ずれと揺れが既知の値の許容範囲（ずれ ±3、揺れ 14.1±2 セント）（F-23） */
@@ -18,7 +18,7 @@ test('E-17 高さを揺らした音源', async ({ page }) => {
   await page.waitForTimeout(9000); // 無音2秒＋1回目5秒＋間1.5秒、2回目の途中まで
   await page.getByRole('button', { name: '停止' }).click();
 
-  await expect(page.getByRole('heading', { level: 1, name: '結果' })).toBeVisible();
+  await openDetail(page);
   const offset = page.getByLabel('ずれ（平均）');
   await expect(offset).toBeVisible({ timeout: 10_000 });
   expect(Math.abs(centsIn(await offset.textContent()))).toBeLessThanOrEqual(3);

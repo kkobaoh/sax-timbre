@@ -154,7 +154,7 @@ export function LabScreen({ useCases, prefs, styles: styleList, updatePrefs, pla
               </tbody>
             </table>
           )}
-          {recs && recs.length === 0 && <p className={panel.note}>割り当てた吹き方の録音がありません。録音画面で吹き方を選んで録音・保存してください。</p>}
+          {recs && recs.length === 0 && <p className={panel.note}>割り当てた吹き方の録音がありません。練習画面の「設定」で吹き方を選んで録音・保存してください。</p>}
         </section>
 
         <details className={panel.panel}>

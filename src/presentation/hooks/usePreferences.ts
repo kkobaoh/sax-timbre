@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Preferences } from '../../domain/model/preferences.ts';
+import type { Preferences, Theme } from '../../domain/model/preferences.ts';
 
 export type PreferencesUseCases = {
   load(): Promise<Preferences>;
   update(current: Preferences, patch: Partial<Preferences>): Promise<Preferences>;
   /** 端末に保護を要求した結果（N-05） */
   requestPersistence(): Promise<boolean | null>;
+  applyTheme(theme: Theme): void;
 };
 
 export function usePreferences(useCases: PreferencesUseCases) {
@@ -20,6 +21,11 @@ export function usePreferences(useCases: PreferencesUseCases) {
       alive = false;
     };
   }, [useCases]);
+
+  const theme = prefs?.theme;
+  useEffect(() => {
+    if (theme) useCases.applyTheme(theme);
+  }, [useCases, theme]);
 
   // 続けて変えても前の変更を消さないよう、最新の値に重ねて順に保存する
   const latest = useRef<Preferences | null>(null);

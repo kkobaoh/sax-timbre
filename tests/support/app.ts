@@ -1,25 +1,37 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
-/** 録音画面を開き、マイクをオンにして待機状態にする */
+/** 練習画面を開き、マイクをオンにして待機状態にする */
 export async function openAndTurnOnMic(page: Page): Promise<void> {
   await page.goto('/');
   await page.getByRole('button', { name: 'マイクをオンにする' }).click();
   await expect(page.getByRole('button', { name: '録音を始める' })).toBeEnabled();
 }
 
-export type Tab = 'チューナー' | 'メトロノーム' | '録音' | '分析';
+export type Tab = '練習' | '分析';
 
-/** 画面下のボタンで4画面を切り替える */
+/** 画面下のボタンで切り替える */
 export async function openTab(page: Page, name: Tab): Promise<void> {
   await page.getByRole('navigation', { name: '画面の切り替え' }).getByRole('button', { name, exact: true }).click();
 }
 
-/** チューナー画面を開き、マイクをオンにする */
-export async function openTuner(page: Page): Promise<void> {
-  await page.goto('/');
-  await openTab(page, 'チューナー');
-  await page.getByRole('button', { name: 'マイクをオンにする' }).click();
-  await expect(page.getByRole('region', { name: 'チューナー' })).toBeVisible();
+/** 練習画面の上のシートを開く */
+export async function openSheet(page: Page, button: string | RegExp, title: string): Promise<Locator> {
+  await page.getByRole('main').or(page.getByRole('banner')).getByRole('button', { name: button }).click();
+  const sheet = page.getByRole('dialog', { name: title, exact: true });
+  await expect(sheet).toBeVisible();
+  return sheet;
+}
+
+export async function closeSheet(sheet: Locator): Promise<void> {
+  await sheet.getByRole('button', { name: '閉じる' }).click();
+  await expect(sheet).toHaveCount(0);
+}
+
+/** 録音の後の短い結果から、分析の詳しい結果を開く */
+export async function openDetail(page: Page, timeout = 10_000): Promise<void> {
+  await expect(page.getByRole('heading', { level: 1, name: '録音の結果' })).toBeVisible({ timeout });
+  await page.getByRole('button', { name: '詳しく見る' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: '結果', exact: true })).toBeVisible();
 }
 
 /** 結果画面の「録音の情報」の値 */

@@ -18,13 +18,12 @@ export async function recordWakeLock(page: Page): Promise<() => Promise<string[]
   return () => page.evaluate(() => (window as unknown as { __wakeLog: string[] }).__wakeLog);
 }
 
-/** 録音画面からロングトーン用の画面を開き、マイクをオンにする */
+/** 練習画面でロングトーンを選び、マイクをオンにする */
 export async function openLongTone(page: Page): Promise<void> {
   await page.goto('/');
-  await page.getByRole('button', { name: '半音ずつ下げるロングトーン' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'ロングトーン' })).toBeVisible();
+  await page.getByRole('button', { name: 'ロングトーン', exact: true }).click();
   await page.getByRole('button', { name: 'マイクをオンにする' }).click();
-  await expect(page.getByRole('button', { name: '始める' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'ロングトーンを始める' })).toBeEnabled();
 }
 
 export const resultRows = (page: Page) => page.getByRole('list', { name: '音ごとの結果' }).getByRole('listitem');

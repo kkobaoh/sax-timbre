@@ -22,11 +22,12 @@ export type LongToneUseCases = {
 
 export type LongToneResult = { session: LongToneSession; previous: Map<number, PreviousNote>; saveFailed: boolean; failedBreaths: number };
 
+/** closed：録り方に選んでいない。setup：選んでいて、始めるのを待っている（どちらも練習画面のまま） */
 export type LongTonePhase = 'closed' | 'setup' | 'practising' | 'finishing' | 'result' | 'records';
 
 type Input = { mic: OpenedMicrophone | null; realtime: RealtimeState; level: LevelReading | null; bpm: number; a4Hz: number };
 
-/** ロングトーン用の画面の状態（15-longtone.md） */
+/** ロングトーンの状態（15-longtone.md） */
 export function useLongTone(useCases: LongToneUseCases, { mic, realtime, level, bpm, a4Hz }: Input) {
   const [phase, setPhase] = useState<LongTonePhase>('closed');
   const [startMidi, setStartMidi] = useState(DEFAULT_START_MIDI);
@@ -60,7 +61,7 @@ export function useLongTone(useCases: LongToneUseCases, { mic, realtime, level, 
   if (practising && realtime.now > live.t) setLive(advanceLive(live, { t: realtime.now, hz: realtime.hz }, a4Hz));
   if (practising && level?.clipping && !clipSeen) setClipSeen(true);
 
-  const open = useCallback(() => setPhase('setup'), []);
+  const select = useCallback((on: boolean) => setPhase(on ? 'setup' : 'closed'), []);
   const showRecords = useCallback(async (from: 'closed' | 'setup') => {
     practiceRef.current = null;
     setResult(null);
@@ -84,8 +85,15 @@ export function useLongTone(useCases: LongToneUseCases, { mic, realtime, level, 
     if (recordsFrom) return void showRecords(recordsFrom);
     practiceRef.current = null;
     setResult(null);
-    setPhase('closed');
+    setPhase('setup');
   }, [recordsFrom, showRecords]);
+  /** 結果や記録の一覧から、画面の切り替えで離れる */
+  const leave = useCallback(() => {
+    practiceRef.current = null;
+    setResult(null);
+    setPhase(recordsFrom ?? 'setup');
+    setRecordsFrom(null);
+  }, [recordsFrom]);
 
   const start = useCallback(() => {
     const recorder = recorderRef.current;
@@ -147,7 +155,7 @@ export function useLongTone(useCases: LongToneUseCases, { mic, realtime, level, 
   const exportWav = useCallback(() => useCases.exportWav(practiceRef.current!), [useCases]);
 
   return {
-    phase, startMidi, setStartMidi, live, clipSeen, result, editing, open, close, start, finish, changeStart, merge, split, remove, audioOf, loadPitch, exportWav,
+    phase, startMidi, setStartMidi, live, clipSeen, result, editing, select, close, leave, start, finish, changeStart, merge, split, remove, audioOf, loadPitch, exportWav,
     records, isRecord: recordsFrom !== null, showRecords, leaveRecords, openRecord,
   };
 }

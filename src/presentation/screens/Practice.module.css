@@ -1,0 +1,111 @@
+/* 待っている時：画面の高さに収め、余りはチューナーに使う */
+.wait { flex: 1; padding: 10px 16px; display: flex; flex-direction: column; gap: 10px; }
+.metronome { display: flex; flex-direction: column; gap: 6px; }
+.tempo { display: grid; grid-template-columns: 48px minmax(74px, 1fr) 48px auto; gap: 8px; align-items: center; }
+.bpm { text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bpm strong { font-size: 30px; line-height: 1; }
+.bpm span { margin-left: 3px; font-size: 12px; color: var(--ink-sub); }
+.toggle { min-width: 96px; }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); background: var(--soft); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+.seg button { min-height: 42px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--ink-sub); }
+.seg button[aria-pressed='true'] { background: var(--fill); color: var(--on-fill); font-weight: 700; }
+.condition { display: flex; align-items: center; gap: 8px; }
+.condition label { font-size: 13px; color: var(--ink-sub); white-space: nowrap; }
+.condition select { min-width: 0; min-height: 44px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 0 8px; font-size: 16px; font-weight: 700; }
+.condition button { margin-left: auto; padding: 0; white-space: nowrap; font-size: 13px; }
+
+/* チューナー。大きさは --u で決める（箱の幅と高さの小さいほうに合わせる） */
+.tuner { container-type: size; flex: 1 1 200px; min-height: 190px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.tunerBody { --u: min(1cqw, 1.75cqh); height: 100%; padding: calc(2 * var(--u)) 14px; display: flex; flex-direction: column; justify-content: space-between; }
+.reading { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; white-space: nowrap; font-weight: 700; font-variant-numeric: tabular-nums; }
+.name { display: block; font-size: calc(27 * var(--u)); line-height: 1; }
+.sub { display: block; min-height: 1.5em; font-size: max(12px, calc(4.6 * var(--u))); font-weight: 400; color: var(--ink-sub); }
+.right { text-align: right; }
+.cents { font-size: calc(20 * var(--u)); line-height: 1; }
+.cents small { margin-left: 0.2em; font-size: max(12px, calc(4.6 * var(--u))); font-weight: 400; }
+.off, .inTune { font-size: calc(7.4 * var(--u)); line-height: 1.3; color: var(--off); }
+.inTune { color: var(--ok); }
+.silent { font-size: calc(5.6 * var(--u)); line-height: 1.72; font-weight: 400; color: var(--ink-sub); }
+.scale { position: relative; width: 100%; height: calc(11 * var(--u)); border-bottom: 3px solid var(--ink); display: flex; justify-content: space-between; align-items: flex-start; font-size: max(12px, calc(3.6 * var(--u))); color: var(--ink-sub); }
+.scale i { position: absolute; bottom: 0; width: 3px; height: 40%; margin-left: -1.5px; background: var(--ink-sub); }
+.scale i.center { height: 100%; width: 4px; background: var(--ink); }
+.scale b { position: absolute; bottom: 0; width: max(12px, calc(4 * var(--u))); height: 75%; transform: translateX(-50%); border-radius: 4px 4px 0 0; background: var(--target); transition: left 80ms linear; }
+
+/* 録音中：約1m先から読む */
+.live { container-type: size; height: calc(100dvh - var(--nav-h)); background: var(--surface); overflow: hidden; }
+.liveBody { --u: min(1cqw, 0.56cqh); height: 100%; padding: calc(3 * var(--u)) 16px 14px; display: flex; flex-direction: column; justify-content: space-between; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.beatRow { display: flex; align-items: center; justify-content: space-between; min-height: calc(13 * var(--u)); font-size: calc(6.5 * var(--u)); line-height: 1.2; text-align: right; }
+.beatRow small { display: block; font-size: max(12px, calc(3.4 * var(--u))); font-weight: 400; color: var(--ink-sub); }
+.beats { list-style: none; margin: 0; padding: 0; display: flex; gap: calc(3 * var(--u)); align-items: center; }
+.beats li { width: calc(9 * var(--u)); height: calc(9 * var(--u)); border-radius: 50%; background: var(--line); }
+.beats li[data-accent='true'] { width: calc(12 * var(--u)); height: calc(12 * var(--u)); }
+.beats li[aria-current='step'] { background: var(--plot); }
+.beats li[aria-current='step'][data-accent='true'] { background: var(--target); }
+/* 5・6拍子でも1行に収める */
+.beats:has(li:nth-child(5)) { gap: calc(1.5 * var(--u)); }
+.beats:has(li:nth-child(5)) li { width: calc(7 * var(--u)); height: calc(7 * var(--u)); }
+.beats:has(li:nth-child(5)) li[data-accent='true'] { width: calc(10 * var(--u)); height: calc(10 * var(--u)); }
+@keyframes bigBeat { from { background: var(--plot); } to { background: var(--line); } }
+.beats li[aria-current='step']:only-child { animation: bigBeat 300ms ease-out forwards; }
+.liveBody .reading { display: contents; }
+.liveBody .right { display: contents; text-align: center; }
+.liveBody .name { font-size: calc(29 * var(--u)); }
+.liveBody .cents { font-size: calc(23 * var(--u)); }
+.liveBody .scale { height: calc(15 * var(--u)); font-size: max(12px, calc(4.4 * var(--u))); font-weight: 400; }
+.liveBody .off, .liveBody .inTune { font-size: calc(11 * var(--u)); }
+.liveBody .silent { font-size: calc(7 * var(--u)); line-height: 2.04; }
+/* 目盛りは、ずれと判定の間に置く */
+.liveBody > :nth-child(1) { order: 0; }
+.liveBody .reading > * { order: 1; }
+.liveBody .cents { order: 2; }
+.liveBody .scale { order: 3; }
+.liveBody .off, .liveBody .inTune, .liveBody .silent { order: 4; }
+.progress { order: 5; }
+.clip, .noClip { order: 6; align-self: center; padding: 0.1em 0.6em; border-radius: 0.4em; font-size: calc(6 * var(--u)); color: var(--ok); }
+.clip { background: var(--rec); color: var(--on-rec); }
+.end { order: 7; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; }
+.end button { min-height: max(54px, calc(15 * var(--u))); border: 2px solid var(--ink); border-radius: 16px; background: var(--surface); font-size: max(17px, calc(5.6 * var(--u))); font-weight: 700; }
+.status { font-size: calc(8 * var(--u)); line-height: 1.5; }
+.takes { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.takes li { padding: calc(1.6 * var(--u)) 0; border: 2px solid var(--line); border-radius: 10px; font-size: max(14px, calc(4.6 * var(--u))); color: var(--ink-sub); }
+.takes li[data-state='done'] { border-color: var(--ok); color: var(--ok); }
+.takes li[data-state='now'] { border-color: var(--rec-line); color: var(--rec-line); }
+
+/* 短い結果 */
+.lead.lead { font-size: 22px; font-weight: 700; line-height: 1.3; }
+.rows { list-style: none; margin: 0; padding: 0; }
+.rows li { border-top: 1px solid var(--line); }
+.row { width: 100%; min-height: 52px; padding: 4px 0; border: 0; background: transparent; display: grid; grid-template-columns: minmax(0, 1fr) 92px 64px; gap: 8px; align-items: center; text-align: left; font-variant-numeric: tabular-nums; }
+.row strong { font-size: 18px; color: var(--ink); }
+.row span { font-size: 13px; color: var(--ink-sub); }
+.row em { font-style: normal; font-size: 16px; font-weight: 700; white-space: nowrap; }
+.head { min-height: 0; }
+.stick { position: sticky; bottom: var(--nav-h); margin-top: auto; padding: 10px 0; background: var(--ground); }
+
+@media (min-width: 680px) {
+  .wait { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); grid-template-rows: auto 1fr auto; gap: 14px; padding: 14px 18px; }
+  .full { grid-column: 1 / -1; }
+  .left { grid-column: 1; grid-row: 2 / 4; min-height: 300px; }
+  .wait .tunerBody { --u: min(1cqw, 1.05cqh); justify-content: space-evenly; }
+  .wait .reading { flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+  .wait .right { text-align: center; }
+  .wait .name { font-size: calc(36 * var(--u)); }
+  .wait .cents { font-size: calc(27 * var(--u)); }
+  .wait .off, .wait .inTune { font-size: calc(9 * var(--u)); }
+  .wait .silent { line-height: 2.09; }
+  .metronome { grid-column: 2; grid-row: 2; justify-content: space-evenly; }
+  .record { grid-column: 2; grid-row: 3; }
+  .metronome .top { flex-direction: column; gap: 14px; }
+  .metronome .top li { width: 40px; height: 40px; }
+  .metronome .top li[data-accent='true'] { width: 56px; height: 56px; }
+  .tempo { grid-template-columns: 56px 1fr 56px; gap: 14px 8px; }
+  .bpm strong { font-size: 54px; }
+  .toggle { grid-column: 1 / -1; }
+}
+@media (max-height: 700px) and (max-width: 679px) {
+  .wait { padding-block: 8px; gap: 8px; }
+  .wait section { padding-block: 7px; }
+  .wait .tuner { padding: 0; min-height: 136px; flex-basis: 136px; }
+  .hint { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .scale b { transition: none; } }

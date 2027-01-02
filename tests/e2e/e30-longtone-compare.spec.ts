@@ -10,7 +10,7 @@ test.use({ launchOptions: fakeMicLaunchOptions('longtone-short.wav') });
 
 /** 1回分（2音）を録って終わる */
 async function practise(page: Page) {
-  const main = page.getByRole('main', { name: '練習中' });
+  const main = page.getByRole('main', { name: '録音中' });
   await expect(main).toContainText('2音目を録音中', { timeout: 20_000 });
   await expect(main).toContainText('次の音を待っています', { timeout: 5000 });
   await finish(page);
@@ -20,7 +20,7 @@ const values = (page: Page, name: string) => resultRows(page).getByLabel(name);
 test('E-30 前回→今回を並べ、つなげる・分ける・始めの音を直す', async ({ page }) => {
   test.setTimeout(90_000);
   await openLongTone(page);
-  await page.getByRole('button', { name: '始める' }).click();
+  await page.getByRole('button', { name: 'ロングトーンを始める' }).click();
   await practise(page);
   await expect(resultRows(page)).toHaveCount(2);
   await expect(values(page, '高さのずれ')).toHaveText(['— → +10', '— → −10']);
@@ -59,9 +59,9 @@ test('E-30 前回→今回を並べ、つなげる・分ける・始めの音を
   // 今回を消しても、再読み込み後に1回目が「前回」になる
   await page.getByRole('button', { name: 'この記録を消す' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: '消す' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'ロングトーン', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: '練習' })).toBeVisible();
   await openLongTone(page);
-  await page.getByRole('button', { name: '始める' }).click();
+  await page.getByRole('button', { name: 'ロングトーンを始める' }).click();
   await practise(page);
   await expect(values(page, '高さのずれ')).toHaveText(['+10 → +10', '−10 → −10']);
 });
