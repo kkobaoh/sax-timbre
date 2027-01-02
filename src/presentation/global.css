@@ -1,12 +1,12 @@
 /* 色はここだけで決める（03 §3.1.1）。アイコンのクリーム・茶・青に合わせ、端末の明るい／暗い設定に従う */
 :root {
   color-scheme: light dark;
-  --ground: #fdf3e1;
+  --ground: #fde7c3;
   --surface: #fffdf9;
   --soft: #fdeed3;
   --ink: #2b1d0a;
   --ink-sub: #6b5636;
-  --line: #ebd9b8;
+  --line: #dcc08c;
   /* 操作できるもの、自分の音 */
   --mine: #9a5b00;
   --on-mine: #ffffff;

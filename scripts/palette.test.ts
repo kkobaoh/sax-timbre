@@ -20,12 +20,16 @@ describe.each([['明るい', light], ['暗い', dark]])('色（03 §3.1.1）：%
   it('文字が読める（4.5:1 以上）', () => {
     for (const bg of ['ground', 'surface', 'soft']) {
       for (const fg of ['ink', 'ink-sub', 'mine', 'target', 'ok', 'off', 'rec-line']) {
-        expect(contrast(c[fg]!, c[bg]!), `${fg} / ${bg}`).toBeGreaterThanOrEqual(4.5);
+        // 茶の文字は背景に直接置かず、面の上に置く（枠と印は 3:1 でよい）
+        expect(contrast(c[fg]!, c[bg]!), `${fg} / ${bg}`).toBeGreaterThanOrEqual(fg === 'mine' && bg === 'ground' ? 3 : 4.5);
       }
     }
     expect(contrast(c['on-mine']!, c.mine!)).toBeGreaterThanOrEqual(4.5);
     expect(contrast('#ffffff', c.rec!)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(c.ok!, c['ok-soft']!)).toBeGreaterThanOrEqual(4.5);
+  });
+  it('カードの枠が背景から見える', () => {
+    expect(contrast(c.line!, c.ground!)).toBeGreaterThanOrEqual(1.35);
   });
   it('グラフの線が、地の色と範囲の色から見える（3:1 以上）', () => {
     for (const bg of ['soft', 'band']) for (const fg of ['mine', 'target']) expect(contrast(c[fg]!, c[bg]!), `${fg} / ${bg}`).toBeGreaterThanOrEqual(3);
@@ -38,6 +42,9 @@ describe('アプリの枠の色', () => {
     expect([...html.matchAll(/name="theme-color" content="(#\w+)"/g)].map((m) => m[1])).toEqual([light.surface, dark.surface]);
     const manifest = JSON.parse(readFileSync('public/manifest.webmanifest', 'utf8'));
     expect([manifest.background_color, manifest.theme_color]).toEqual([light.ground, light.surface]);
+  });
+  it('明るい背景は、アイコンの地の色と同じ', () => {
+    expect(readFileSync('scripts/icons/icon.svg', 'utf8').toLowerCase()).toContain(light.ground);
   });
   it('色は global.css だけで決める', () => {
     for (const f of ['App.module.css', 'components/Panel.module.css', 'screens/Screen.module.css', 'screens/LongTone.module.css', 'screens/Practice.module.css']) {

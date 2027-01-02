@@ -61,13 +61,14 @@
 
 | 使い道 | 明るい | 暗い |
 |---|---|---|
-| 背景 `--ground`／面 `--surface`／薄い面 `--soft` | #fdf3e1／#fffdf9／#fdeed3 | #17120b／#221a10／#2d2316 |
-| 文字 `--ink`／補助の文字 `--ink-sub`／線 `--line` | #2b1d0a／#6b5636／#ebd9b8 | #f8f1e6／#c4b59c／#4a3a24 |
+| 背景 `--ground`／面 `--surface`／薄い面 `--soft` | #fde7c3／#fffdf9／#fdeed3 | #17120b／#221a10／#2d2316 |
+| 文字 `--ink`／補助の文字 `--ink-sub`／線 `--line` | #2b1d0a／#6b5636／#dcc08c | #f8f1e6／#c4b59c／#4a3a24 |
 | 操作（ボタン、選択中）`--mine`／その上の文字 `--on-mine` | #9a5b00／#ffffff | #f2bd6a／#2a1a02 |
 | 針と1拍目 `--target` | #1d4ed8 | #8fb3ff |
 | 合っている `--ok`／ずれ・警告 `--off` | #166534／#b42318 | #7ddc9a／#ffa08f |
 | 録音ボタン `--rec`／録音の線と文字 `--rec-line` | #b91c1c／#b91c1c | #c92a2a／#ff8d8d |
 
+- 明るい背景は、アイコンの地のクリームと同じ色。茶の文字はこの上では 4.5:1 にわずかに届かないので、面（帯・カード・シート）の上に置く
 - グラフ：線と棒は茶（`--mine`）、選んだ点・位置・範囲は青（`--target`、`--band`）。音量メーターは、茶の目印と見分けられるように棒を青にする
 - `theme-color` は面の色、manifest の `background_color` は背景の色
 
