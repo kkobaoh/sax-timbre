@@ -3,15 +3,15 @@ import { micProblem } from '../viewmodels/micProblem.ts';
 import { MicDenied } from './MicDenied.tsx';
 import panel from './Panel.module.css';
 
-type Props = { state: SessionState; purpose: string; onTurnOn: () => void; onOpenAnalysis: () => void };
+type Props = { state: SessionState; onTurnOn: () => void; onOpenAnalysis: () => void };
 
-/** マイクがまだ使えないときの案内（チューナーと録音で共通）。使えるときは何も出さない */
-export function MicGate({ state, purpose, onTurnOn, onOpenAnalysis }: Props) {
+/** マイクがまだ使えないときの案内。使えるときは何も出さない */
+export function MicGate({ state, onTurnOn, onOpenAnalysis }: Props) {
   if (state.kind === 'mic-off' || state.kind === 'opening') {
     return (
       <section className={panel.panel} aria-labelledby="mic-off-title">
         <h2 id="mic-off-title" className={panel.title}>マイク</h2>
-        <p>{purpose}には、マイクをオンにしてください。自動ゲインなどの補正はオフにして開きます。</p>
+        <p>チューナーと録音を使うには、マイクをオンにしてください。自動ゲインなどの補正はオフにして開きます。</p>
         <button type="button" className={panel.primary} onClick={onTurnOn} disabled={state.kind === 'opening'}>
           {state.kind === 'opening' ? 'マイクを準備しています…' : 'マイクをオンにする'}
         </button>

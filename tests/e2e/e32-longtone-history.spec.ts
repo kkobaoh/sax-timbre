@@ -26,19 +26,19 @@ const storedCounts = (page: Page) => page.evaluate(async () => {
 test('E-32 これまでの記録を開き、書き出して、消す', async ({ page }) => {
   test.setTimeout(60_000);
   await openLongTone(page);
-  await page.getByRole('button', { name: '始める' }).click();
-  const main = page.getByRole('main', { name: '練習中' });
+  await page.getByRole('button', { name: 'ロングトーンを始める' }).click();
+  const main = page.getByRole('main', { name: '録音中' });
   await expect(main).toContainText('2音目を録音中', { timeout: 20_000 });
   await expect(main).toContainText('次の音を待っています', { timeout: 5000 });
   await finish(page);
-  await page.getByRole('button', { name: '閉じる' }).click();
+  await page.getByRole('button', { name: '練習に戻る' }).click();
 
   // 再読み込みした後、マイクをオンにしなくても分析から開ける
   await page.reload();
   await openTab(page, '分析');
   await page.getByRole('button', { name: 'ロングトーンの記録' }).click();
   await expect(records(page)).toHaveCount(1);
-  await expect(records(page).first()).toContainText('ソ（G4）から・2音');
+  await expect(records(page).first()).toContainText('G4（ソ）から・2音');
   await expect(records(page).first()).toContainText(/0\.\d MB/);
   await records(page).first().getByRole('button').click();
   await expect(resultRows(page).getByLabel('高さのずれ')).toHaveText(['— → +10', '— → −10']);
@@ -61,14 +61,12 @@ test('E-32 これまでの記録を開き、書き出して、消す', async ({ 
   const hz = median(pitchTrack(wav.samples, wav.sampleRate, DEFAULT_ANALYSIS, 0, wav.sampleRate).values.filter((v) => v !== null));
   expect(Math.abs(1200 * Math.log2(hz / 442) + 1090)).toBeLessThan(2);
 
-  // 直した分け方が残っている。始める前の画面からも開ける
+  // 直した分け方が残っている
   await page.getByRole('button', { name: '閉じる' }).click();
   await expect(records(page).first()).toContainText('1音');
   await page.getByRole('button', { name: '戻る' }).click();
   await expect(page.getByRole('heading', { level: 1, name: '分析' })).toBeVisible();
-  await openTab(page, '録音');
-  await page.getByRole('button', { name: '半音ずつ下げるロングトーン' }).click();
-  await page.getByRole('button', { name: 'これまでの記録' }).click();
+  await page.getByRole('button', { name: 'ロングトーンの記録' }).click();
   expect(await storedCounts(page)).toEqual([1, 1]);
 
   await records(page).first().getByRole('button').click();
@@ -76,6 +74,7 @@ test('E-32 これまでの記録を開き、書き出して、消す', async ({ 
   await page.getByRole('alertdialog').getByRole('button', { name: '消す' }).click();
   await expect(page.getByText('ロングトーンの記録はまだありません。')).toBeVisible();
   expect(await storedCounts(page)).toEqual([0, 0]);
-  await page.getByRole('button', { name: '戻る' }).click();
-  await expect(page.getByRole('button', { name: '始める' })).toBeVisible();
+  // 一覧を開いたまま、画面の切り替えで離れられる
+  await openTab(page, '練習');
+  await expect(page.getByRole('button', { name: 'ロングトーン', exact: true })).toBeVisible();
 });

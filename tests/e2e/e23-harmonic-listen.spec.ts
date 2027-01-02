@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openAndTurnOnMic } from '../support/app.ts';
+import { openAndTurnOnMic, openDetail } from '../support/app.ts';
 import { fakeMicLaunchOptions } from '../support/fakeMic.ts';
 
 /**
@@ -13,7 +13,7 @@ test('E-23 倍音を変えて、録音の加工（A）と合成（B）を聴け�
   await openAndTurnOnMic(page);
   await page.waitForTimeout(1500); // E-05 と同じ理由（起動直後の疑似マイクの乱れ）
   await page.getByRole('button', { name: '録音を始める' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: '結果' })).toBeVisible({ timeout: 45_000 });
+  await openDetail(page, 45_000);
 
   const section = page.getByRole('region', { name: '倍音を変えて聴く' });
   await expect(section).toBeVisible({ timeout: 15_000 });

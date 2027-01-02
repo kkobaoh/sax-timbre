@@ -1,45 +1,22 @@
 import { useEffect, useState } from 'react';
-import type { LevelReading } from '../../application/usecases/recorder.ts';
-import { clampTempo, TEMPO_RANGE } from '../../domain/metronome/metronome.ts';
 import { MIN_MANUAL_NOTE_SEC, type LongToneNote } from '../../domain/model/longtone.ts';
 import { ConfirmDialog } from '../components/ConfirmDialog.tsx';
-import { BeatDots } from '../components/MetronomePanel.tsx';
-import { MicGate } from '../components/MicGate.tsx';
 import panel from '../components/Panel.module.css';
 import type { LongToneState } from '../hooks/useLongTone.ts';
-import type { MetronomeState } from '../hooks/useMetronome.ts';
-import type { RealtimeState, SessionState } from '../hooks/useRecordingSession.ts';
-import { change, megabytes, noteName, recordSummary, practiceView, startOptions } from '../viewmodels/longtone.ts';
+import { change, megabytes, noteName, recordSummary, startOptions } from '../viewmodels/longtone.ts';
 import styles from './LongTone.module.css';
+import practice from './Practice.module.css';
 import screen from './Screen.module.css';
 
 type Player = { play(samples: Float32Array, sampleRate: number, range?: { start: number; end: number }): Promise<void>; stop(): void };
 
-type Props = {
-  longTone: LongToneState;
-  metronome: MetronomeState;
-  state: SessionState;
-  realtime: RealtimeState;
-  level: LevelReading | null;
-  a4Hz: number;
-  player: Player;
-  onTurnOn: () => void;
-  onOpenAnalysis: () => void;
-};
+type Props = { longTone: LongToneState; player: Player };
 
-/** ロングトーン用の画面（15-longtone.md）。画面いっぱいに出し、下の4つのボタンは出さない */
-export function LongToneScreen(p: Props) {
-  const { longTone: l, metronome: m } = p;
-  const start = () => {
-    p.player.stop();
-    l.start();
-    if (!m.running) void m.toggle();
-  };
-  if (l.phase === 'practising') return <Practising {...p} onFinish={() => { m.stop(); void l.finish(); }} />;
-  if (l.phase === 'finishing') return <main className={screen.main}><p role="status">計算しています…</p></main>;
-  if (l.phase === 'records') return <Records {...p} />;
-  if (l.phase === 'result' && l.result) return <Result {...p} onAgain={start} />;
-  return <Setup {...p} onStart={start} />;
+/** ロングトーンの結果と、これまでの記録（15-longtone.md）。始める前と録音中は練習画面 */
+export function LongToneScreen({ longTone: l, player, onAgain }: Props & { onAgain: () => void }) {
+  if (l.phase === 'records') return <Records longTone={l} />;
+  if (l.phase === 'result' && l.result) return <Result longTone={l} player={player} onAgain={onAgain} />;
+  return <main className={screen.main}><p role="status">計算しています…</p></main>;
 }
 
 function StartSelect({ value, disabled, onChange }: { value: number; disabled?: boolean; onChange: (midi: number) => void }) {
@@ -53,46 +30,8 @@ function StartSelect({ value, disabled, onChange }: { value: number; disabled?: 
   );
 }
 
-function Setup({ longTone: l, metronome: m, state, onTurnOn, onOpenAnalysis, onStart }: Props & { onStart: () => void }) {
-  const s = m.settings;
-  const close = () => { m.stop(); l.close(); };
-  return (
-    <>
-      <header className={screen.header}>
-        <h1>ロングトーン</h1>
-        <button type="button" className={panel.textButton} onClick={close}>戻る</button>
-      </header>
-      <main className={screen.main}>
-        <section className={panel.panel} aria-label="練習の設定">
-          <StartSelect value={l.startMidi} onChange={l.setStartMidi} />
-          <div className={panel.field}>
-            <label htmlFor="lt-tempo">テンポ</label>
-            <div className={styles.tempo}>
-              <button type="button" className={panel.stepButton} aria-label="テンポを1下げる" onClick={() => m.change({ bpm: clampTempo(s.bpm - 1) })}>−</button>
-              <strong className={panel.big}>{s.bpm} BPM</strong>
-              <button type="button" className={panel.stepButton} aria-label="テンポを1上げる" onClick={() => m.change({ bpm: clampTempo(s.bpm + 1) })}>＋</button>
-            </div>
-            <input id="lt-tempo" type="range" min={TEMPO_RANGE.min} max={TEMPO_RANGE.max} step={1} value={s.bpm} onChange={(e) => m.change({ bpm: clampTempo(Number(e.target.value)) })} />
-          </div>
-          <label className={panel.switchRow}>
-            録音中も音を鳴らす
-            <input type="checkbox" role="switch" checked={s.soundWhileRecording} onChange={(e) => m.change({ soundWhileRecording: e.target.checked })} />
-          </label>
-          <p className={panel.note}>{s.soundWhileRecording ? 'マイクに入ったメトロノームの音は、自動で取り除きます。' : '音は出さず、拍を光らせます。'}</p>
-        </section>
-        <MicGate state={state} purpose="練習を録音する" onTurnOn={onTurnOn} onOpenAnalysis={onOpenAnalysis} />
-        <p className={panel.note}>始めの音から半音ずつ下げて、つなげて吹きます。息を継いでもかまいません。終わるまで、画面に触らなくて大丈夫です。</p>
-        <button type="button" className={panel.secondary} onClick={() => { m.stop(); void l.showRecords('setup'); }}>これまでの記録</button>
-        <div className={styles.bottom}>
-          <button type="button" className={panel.record} disabled={state.kind !== 'listening'} onClick={onStart}>始める</button>
-        </div>
-      </main>
-    </>
-  );
-}
-
 /** これまでの記録の一覧（F-43）。マイクは使わない */
-function Records({ longTone: l }: Props) {
+function Records({ longTone: l }: { longTone: LongToneState }) {
   const rows = l.records?.map((s) => ({ s, ...recordSummary(s) }));
   return (
     <>
@@ -123,35 +62,6 @@ function Records({ longTone: l }: Props) {
   );
 }
 
-/** 約1m先から読む画面 */
-function Practising({ longTone: l, metronome: m, realtime, level, a4Hz, onFinish }: Props & { onFinish: () => void }) {
-  const v = practiceView(realtime.hz, a4Hz);
-  const clipping = level?.clipping ?? false;
-  return (
-    <main className={styles.practice} aria-label="練習中">
-      <div className={styles.beatRow}>
-        <BeatDots m={m} className={styles.beats} />
-        <span>{m.settings.bpm} BPM</span>
-      </div>
-      <div className={styles.noteRow}>
-        <strong aria-label="音名" className={styles.note}>{v?.solfege ?? '—'}</strong>
-        <span className={styles.written}>{v?.written}</span>
-      </div>
-      <div aria-label="ずれ" className={styles.cents}>{v?.cents ?? '—'}<small>セント</small></div>
-      <div className={styles.scale} aria-hidden="true">
-        <i style={{ left: '50%' }} className={styles.center} />
-        {[0, 25, 75, 100].map((x) => <i key={x} style={{ left: `${x}%` }} />)}
-        {v && <b style={{ left: `${v.needle * 100}%` }} />}
-        <span>低い</span><span>高い</span>
-      </div>
-      <div aria-label="判定" className={v?.judgement === '合っています' ? styles.inTune : styles.judgement}>{v?.judgement ?? '\u00a0'}</div>
-      <div className={styles.status}>{l.live.sounding ? `${l.live.count}音目を録音中` : '次の音を待っています'}</div>
-      <div className={clipping || l.clipSeen ? styles.clip : styles.noClip}>{clipping ? '音割れしています' : l.clipSeen ? '音割れがありました' : '音割れなし'}</div>
-      <button type="button" className={styles.finish} onClick={onFinish}>終わる</button>
-    </main>
-  );
-}
-
 function Result({ longTone: l, player, onAgain }: Props & { onAgain: () => void }) {
   const { session, previous, saveFailed, failedBreaths } = l.result!;
   const [openKey, setOpenKey] = useState<string | null>(null);
@@ -163,7 +73,7 @@ function Result({ longTone: l, player, onAgain }: Props & { onAgain: () => void 
     <>
       <header className={screen.header}>
         <h1>ロングトーンの結果</h1>
-        <button type="button" className={panel.textButton} onClick={() => leave(l.close)}>閉じる</button>
+        {l.isRecord && <button type="button" className={panel.textButton} onClick={() => leave(l.close)}>閉じる</button>}
       </header>
       <main className={screen.main} aria-busy={l.editing}>
         {l.isRecord && <p className={panel.sub}>{recordSummary(session).date} の記録</p>}
@@ -185,8 +95,9 @@ function Result({ longTone: l, player, onAgain }: Props & { onAgain: () => void 
                   <li key={key} className={panel.panel}>
                     <button type="button" className={styles.row} aria-expanded={openKey === key} onClick={() => { player.stop(); setOpenKey(openKey === key ? null : key); }}>
                       <span className={styles.rowName}>
-                        <strong>{name.solfege}</strong> {name.written}
+                        <strong>{name.letter}</strong> {name.solfege}
                         {note.clipped && <span className={panel.badge}>音割れ</span>}
+                        {name.concert && <small>実音 {name.concert}</small>}
                       </span>
                       <span className={styles.value}><small>高さのずれ</small><span aria-label="高さのずれ">{change(prev?.note.offsetCents ?? null, note.offsetCents)}</span></span>
                       <span className={styles.value}><small>揺れ</small><span aria-label="揺れ">{change(prev?.note.sdCents ?? null, note.sdCents, 1)}</span></span>
@@ -211,12 +122,19 @@ function Result({ longTone: l, player, onAgain }: Props & { onAgain: () => void 
             </ol>
           </>
         )}
-        {rows.length > 0 && <button type="button" className={panel.secondary} disabled={l.editing} onClick={() => void l.exportWav().then((name) => setExported(`${name} を保存しました（端末の「ダウンロード」）。`), () => setExported('WAVを作れませんでした。'))}>WAVを書き出す</button>}
+        {rows.length > 0 && (
+          <div className={panel.actions}>
+            <button type="button" className={panel.secondary} disabled={l.editing} onClick={() => void l.exportWav().then((name) => setExported(`${name} を保存しました（端末の「ダウンロード」）。`), () => setExported('WAVを作れませんでした。'))}>WAVを書き出す</button>
+            <button type="button" className={panel.secondary} disabled={l.editing} onClick={() => setConfirming(true)}>この記録を消す</button>
+          </div>
+        )}
         {exported && <p role="status" className={panel.note}>{exported}</p>}
-        <div className={panel.actions}>
-          {!l.isRecord && <button type="button" className={panel.primary} disabled={l.editing} onClick={onAgain}>もう一度</button>}
-          {rows.length > 0 && <button type="button" className={panel.secondary} disabled={l.editing} onClick={() => setConfirming(true)}>この記録を消す</button>}
-        </div>
+        {!l.isRecord && (
+          <div className={`${panel.actions} ${practice.stick}`}>
+            <button type="button" className={panel.primary} disabled={l.editing} onClick={onAgain}>もう一度</button>
+            <button type="button" className={panel.secondary} onClick={() => leave(l.close)}>練習に戻る</button>
+          </div>
+        )}
       </main>
       {confirming && (
         <ConfirmDialog

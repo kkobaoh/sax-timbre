@@ -10,7 +10,7 @@ import type { MicSettings } from '../../domain/model/mic.ts';
 import type { Recording } from '../../domain/model/recording.ts';
 import type { WrittenNote } from '../../domain/music/note.ts';
 
-/** 録音画面が使うユースケース（composition root が組み立てる） */
+/** 録音が使うユースケース（composition root が組み立てる） */
 export type RecordingUseCases = {
   openMicrophone(): Promise<OpenMicrophoneResult>;
   closeMicrophone(): Promise<void>;
@@ -36,7 +36,7 @@ export type CaptureContext = { note: WrittenNote; settingId: string | null; play
 
 type Base = { mic: MicSettings; sampleRate: number };
 
-/** 録音画面の状態（03-screens.md §3.1） */
+/** 録音の状態（03-screens.md §3.1） */
 export type SessionState =
   | { kind: 'mic-off' }
   | { kind: 'opening' }

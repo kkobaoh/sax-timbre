@@ -37,7 +37,7 @@ describe('セント', () => {
 
 describe('音名の表記', () => {
   it('実音 B♭3 は記譜 ソ（G4）', () => {
-    expect(labelForConcert(58)).toEqual({ solfege: 'ソ', written: 'G4', concert: 'B♭3' });
+    expect(labelForConcert(58)).toEqual({ letter: 'G', solfege: 'ソ', written: 'G4', concert: 'B♭3' });
   });
   it('練習する音の表記', () => {
     expect(practiceNoteLabel('G4')).toBe('真ん中のソ（G4／実音 B♭3）');

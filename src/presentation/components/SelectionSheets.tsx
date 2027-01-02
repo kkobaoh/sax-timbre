@@ -1,8 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import type { SettingInput } from '../../application/usecases/library.ts';
 import type { PlayingStyle, Setting } from '../../domain/model/recording.ts';
-import { WRITTEN_NOTES, type WrittenNote } from '../../domain/music/note.ts';
-import { practiceNoteLabel } from '../../domain/music/noteName.ts';
 import styles from './Panel.module.css';
 
 /** 下から出るシートの枠 */
@@ -17,23 +15,6 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
         {children}
       </div>
     </div>
-  );
-}
-
-export function NoteSheet({ value, enabled, onSelect, onClose }: { value: WrittenNote; enabled: WrittenNote[]; onSelect: (n: WrittenNote) => void; onClose: () => void }) {
-  return (
-    <Sheet title="音の選択" onClose={onClose}>
-      <ul className={styles.choiceList}>
-        {WRITTEN_NOTES.map((n) => (
-          <li key={n}>
-            <button type="button" className={styles.choice} aria-pressed={n === value} disabled={!enabled.includes(n)} onClick={() => { onSelect(n); onClose(); }}>
-              {practiceNoteLabel(n)}{!enabled.includes(n) && '（準備中）'}
-            </button>
-          </li>
-        ))}
-      </ul>
-      <p className={styles.note}>今使えるのは真ん中のソだけです。</p>
-    </Sheet>
   );
 }
 

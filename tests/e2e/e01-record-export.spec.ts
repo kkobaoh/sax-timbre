@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { decodeWav16 } from '../../src/infrastructure/export/wav.ts';
-import { openAndTurnOnMic, resultValue } from '../support/app.ts';
+import { openAndTurnOnMic, openDetail, resultValue } from '../support/app.ts';
 import { fakeMicLaunchOptions } from '../support/fakeMic.ts';
 import { cents, estimatePitch, loudestSection } from '../support/pitch.ts';
 
@@ -20,12 +20,12 @@ test('E-01 録音して停止し、WAVを書き出す', async ({ page }) => {
 
   await page.getByRole('button', { name: '録音を始める' }).click();
   const t0 = Date.now();
-  await expect(page.getByText(/収録中 0:0[1-9]/)).toBeVisible();
+  await expect(page.getByText(/録音中 0:0[1-9]/)).toBeVisible();
   await page.waitForTimeout(3000 - (Date.now() - t0));
   await page.getByRole('button', { name: '停止' }).click();
   const elapsed = (Date.now() - t0) / 1000;
 
-  await expect(page.getByRole('heading', { level: 1, name: '結果' })).toBeVisible();
+  await openDetail(page);
   const shownRate = Number((await resultValue(page, 'サンプルレート')).replace(/\D/g, ''));
   expect(shownRate).toBeGreaterThan(8000);
   expect(await resultValue(page, '途切れ')).toBe('なし');

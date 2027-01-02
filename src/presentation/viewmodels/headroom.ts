@@ -18,7 +18,7 @@ export function headroomText(peakDb: number): string {
   return `上限まで ${room.toFixed(1)} dB`;
 }
 
-/** 試し吹きの判定（録音画面の音量メーター） */
+/** 試し吹きの判定（練習画面） */
 export function trialView(recentPeakDb: number, clipping: boolean): HeadroomView {
   const verdict = clipping ? 'clipped' : judgeHeadroom(recentPeakDb);
   const detail = {

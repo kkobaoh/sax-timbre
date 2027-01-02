@@ -1,51 +1,28 @@
-import { recentTrace, tunerView } from '../viewmodels/tuner.ts';
-import styles from './Panel.module.css';
+import { tunerView } from '../viewmodels/tuner.ts';
+import styles from '../screens/Practice.module.css';
 
-type Props = { hz: number | null; a4Hz: number; trace: { t: number; hz: number | null }[]; now: number };
-
-/** チューナー（F-21、モックアップ「録音（待機中）」） */
-export function Tuner({ hz, a4Hz, trace, now }: Props) {
+/** チューナーの読み（F-21、03 §3.1）。大きさと並びは、置く場所（待っている時・録音中）の CSS で決める */
+export function TunerReading({ hz, a4Hz }: { hz: number | null; a4Hz: number }) {
   const v = tunerView(hz, a4Hz);
-  const pts = recentTrace(trace, now, a4Hz);
-  const W = 360, H = 56;
-  const x = (t: number) => (t / 5) * W;
-  const y = (c: number) => H / 2 - (Math.max(-50, Math.min(50, c)) / 50) * (H / 2);
-  const segments: string[] = [];
-  let cur: string[] = [];
-  for (const p of pts) {
-    if (p.cents === null) {
-      if (cur.length) segments.push(cur.join(' '));
-      cur = [];
-    } else cur.push(`${x(p.t).toFixed(1)},${y(p.cents).toFixed(1)}`);
-  }
-  if (cur.length) segments.push(cur.join(' '));
-
+  const note = v.kind === 'note' ? v : null;
   return (
-    <section className={styles.panel} aria-labelledby="tuner-title">
-      <h2 id="tuner-title" className={styles.title}>チューナー</h2>
-      {v.kind === 'silent' ? (
-        <p className={styles.tunerSilent} role="status" aria-label="チューナーの表示">— 音を吹くと表示されます</p>
-      ) : (
-        <div className={styles.tunerRow} role="status" aria-label="チューナーの表示">
-          <div>
-            <div className={styles.tunerNote}>{v.solfege}</div>
-            <div className={styles.sub}>{v.written}{'\u3000'}実音 {v.concert}</div>
-          </div>
-          <div className={styles.tunerRight}>
-            <div className={styles.tunerCents}>{v.centsText}</div>
-            <div className={v.judgement === 'in-tune' ? styles.ok : styles.tunerOff}>{v.judgementText}</div>
-          </div>
+    <>
+      <div className={styles.reading} role="status" aria-label="チューナーの表示">
+        <div>
+          <strong aria-label="音名" className={styles.name}>{note?.letter ?? '—'}</strong>
+          <span className={styles.sub}>{note && `${note.solfege}\u3000実音 ${note.concert}`}</span>
         </div>
-      )}
-      <div className={styles.needleScale} aria-hidden="true">
-        <span>低い</span><span>−50</span><span>0</span><span>+50</span><span>高い</span>
-        {v.kind === 'note' && <div className={styles.needle} style={{ left: `${v.needle * 100}%` }} />}
+        <div className={styles.right}>
+          <div aria-label="ずれ" className={styles.cents}>{note?.centsText ?? '—'}<small>セント</small></div>
+          <div aria-label="判定" className={!note ? styles.silent : note.judgement === 'in-tune' ? styles.inTune : styles.off}>{note?.judgementText ?? '音を待っています'}</div>
+        </div>
       </div>
-      <svg viewBox={`0 0 ${W} ${H}`} className={styles.trace} role="img" aria-label="直近5秒の高さ" preserveAspectRatio="none">
-        <line x1={0} x2={W} y1={H / 2} y2={H / 2} className={styles.grid} />
-        {segments.map((s, i) => <polyline key={i} points={s} className={styles.line} />)}
-      </svg>
-      <p className={styles.note}>直近5秒の高さ・基準 A={a4Hz} Hz</p>
-    </section>
+      <div className={styles.scale} aria-hidden="true">
+        {[0, 25, 75, 100].map((x) => <i key={x} style={{ left: `${x}%` }} />)}
+        <i style={{ left: '50%' }} className={styles.center} />
+        {note && <b style={{ left: `${note.needle * 100}%` }} />}
+        <span>{'\u00a0'}低い</span><span>高い{'\u00a0'}</span>
+      </div>
+    </>
   );
 }

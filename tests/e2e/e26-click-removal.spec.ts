@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { decodeWav16 } from '../../src/infrastructure/export/wav.ts';
-import { openTab } from '../support/app.ts';
+import { closeSheet, openDetail, openSheet } from '../support/app.ts';
 import { fakeMicLaunchOptions } from '../support/fakeMic.ts';
 import { readTunerCents } from '../support/tuner.ts';
 
@@ -30,11 +30,10 @@ function peakDbAt(x: Float32Array, fs: number, hz: number): number {
 }
 
 async function recordAndExport(page: Page) {
-  await openTab(page, '録音');
   await page.getByRole('button', { name: '録音を始める' }).click();
   await page.waitForTimeout(2500);
   await page.getByRole('button', { name: '停止' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: '結果' })).toBeVisible();
+  await openDetail(page);
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'WAVを書き出す' }).click();
   const wav = decodeWav16(new Uint8Array(await readFile((await (await download).path())!)));
@@ -46,9 +45,9 @@ async function recordAndExport(page: Page) {
 test('E-26 メトロノームの音を録音とチューナーから取り除く', async ({ page }) => {
   test.setTimeout(60_000);
   await page.goto('/');
-  await openTab(page, 'メトロノーム');
-  await page.getByRole('switch', { name: '録音中も音を鳴らす' }).check();
-  await openTab(page, 'チューナー');
+  const sheet = await openSheet(page, '拍子・音量', '拍子・音量');
+  await sheet.getByRole('switch', { name: '録音中も音を鳴らす' }).check();
+  await closeSheet(sheet);
   await page.getByRole('button', { name: 'マイクをオンにする' }).click();
   await readTunerCents(page); // 先頭の無音が終わるまで待つ
 
@@ -56,9 +55,7 @@ test('E-26 メトロノームの音を録音とチューナーから取り除く
   const off = await recordAndExport(page);
   expect(off.click).toBeGreaterThan(-60);
 
-  await openTab(page, 'メトロノーム');
   await page.getByRole('button', { name: 'メトロノームを鳴らす' }).click();
-  await openTab(page, 'チューナー');
   expect(Math.abs(await readTunerCents(page))).toBeLessThanOrEqual(3);
   const on = await recordAndExport(page);
   expect(off.click - on.click).toBeGreaterThan(30);

@@ -5,8 +5,14 @@ import { formatCents, recentTrace, tunerView } from './tuner.ts';
 describe('チューナーの表示', () => {
   it('+20セントの真ん中のソ', () => {
     const v = tunerView(targetHz('G4', 442) * 2 ** (20 / 1200), 442);
-    expect(v).toMatchObject({ kind: 'note', solfege: 'ソ', written: 'G4', concert: 'B♭3', centsText: '+20 セント', judgementText: 'もう少し（高い）' });
+    expect(v).toMatchObject({ kind: 'note', letter: 'G', solfege: 'ソ', concert: 'B♭3', centsText: '+20', judgementText: '少し高い' });
     expect(v.kind === 'note' && v.needle).toBeCloseTo(0.7);
+  });
+  it('英語の音名：シは B、シ♭は B♭', () => {
+    const at = (midi: number) => tunerView(442 * 2 ** ((midi - 69) / 12), 442);
+    expect(at(62)).toMatchObject({ letter: 'B', solfege: 'シ', centsText: '±0', judgementText: '合っています' });
+    expect(at(60.85)).toMatchObject({ letter: 'B♭', solfege: 'シ♭', centsText: '−15', judgementText: '少し低い' });
+    expect(at(57.3)).toMatchObject({ letter: 'F♯', centsText: '+30', judgementText: '高い' });
   });
   it('音がなければ消える', () => {
     expect(tunerView(null, 442)).toEqual({ kind: 'silent' });

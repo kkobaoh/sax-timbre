@@ -1,13 +1,13 @@
 import { expect, test } from '@playwright/test';
 
 test.describe('M0：アプリの土台', () => {
-  test('録音画面が開き、エラーが出ない', async ({ page }) => {
+  test('練習画面が開き、エラーが出ない', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 
     await page.goto('/');
-    await expect(page.getByRole('heading', { level: 1, name: '録音' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: '練習' })).toBeVisible();
     await expect(page.getByRole('navigation', { name: '画面の切り替え' })).toBeVisible();
     expect(errors).toEqual([]);
   });
