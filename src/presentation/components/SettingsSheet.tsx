@@ -1,9 +1,12 @@
 import type { RealtimeState } from '../hooks/useRecordingSession.ts';
-import { REFERENCE_PITCH_RANGE, type Preferences } from '../../domain/model/preferences.ts';
+import { REFERENCE_PITCH_RANGE, THEMES, type Preferences, type Theme } from '../../domain/model/preferences.ts';
 import { HarmonicBars } from './HarmonicBars.tsx';
 import { PitchTrace } from './PitchTrace.tsx';
 import { Sheet } from './SelectionSheets.tsx';
+import practice from '../screens/Practice.module.css';
 import styles from './Panel.module.css';
+
+const THEME_LABEL: Record<Theme, string> = { system: '端末に合わせる', light: 'ライト', dark: 'ダーク' };
 
 type Props = {
   prefs: Preferences;
@@ -37,6 +40,12 @@ export function SettingsSheet({ prefs, persisted, settingName, styleName, realti
             ))}
           </select>
           <button type="button" aria-label="基準の高さを上げる" disabled={hz >= REFERENCE_PITCH_RANGE.max} onClick={() => onChange({ referencePitchHz: hz + 1 })}>＋</button>
+        </div>
+      </div>
+      <div className={styles.field}>
+        <span id="theme-label">テーマ</span>
+        <div className={practice.seg} role="group" aria-labelledby="theme-label">
+          {THEMES.map((t) => <button key={t} type="button" aria-pressed={prefs.theme === t} onClick={() => onChange({ theme: t })}>{THEME_LABEL[t]}</button>)}
         </div>
       </div>
       {realtime ? (

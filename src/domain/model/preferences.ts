@@ -2,6 +2,10 @@ import { DEFAULT_METRONOME, normalizeMetronome, type MetronomeSettings } from '.
 import type { WrittenNote } from '../music/note.ts';
 import type { AnalysisParams, SegmentationParams } from './params.ts';
 
+/** 画面の色。system は端末の設定に合わせる */
+export const THEMES = ['system', 'light', 'dark'] as const;
+export type Theme = (typeof THEMES)[number];
+
 /** 設定（07 §7.1） */
 export type Preferences = {
   lastNote: WrittenNote;
@@ -20,6 +24,7 @@ export type Preferences = {
   metronome: MetronomeSettings;
   /** 初回の使い方の案内を閉じたか（03 §3.6） */
   guideSeen: boolean;
+  theme: Theme;
 };
 
 export const REFERENCE_PITCH_RANGE = { min: 438, max: 445 } as const;
@@ -36,6 +41,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   labAssignment: null,
   metronome: DEFAULT_METRONOME,
   guideSeen: false,
+  theme: 'system',
 };
 
 export function isValidReferencePitch(hz: number): boolean {
@@ -46,6 +52,7 @@ export function isValidReferencePitch(hz: number): boolean {
 export function withDefaults(stored: Partial<Preferences> | undefined): Preferences {
   const p = { ...DEFAULT_PREFERENCES, ...(stored ?? {}) };
   if (!isValidReferencePitch(p.referencePitchHz)) p.referencePitchHz = DEFAULT_PREFERENCES.referencePitchHz;
+  if (!THEMES.includes(p.theme)) p.theme = DEFAULT_PREFERENCES.theme;
   p.metronome = normalizeMetronome(p.metronome);
   return p;
 }

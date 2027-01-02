@@ -6,8 +6,8 @@
 .bpm strong { font-size: 30px; line-height: 1; }
 .bpm span { margin-left: 3px; font-size: 12px; color: var(--ink-sub); }
 .toggle { min-width: 96px; }
-.seg { display: grid; grid-template-columns: 1fr 1fr; background: var(--soft); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
-.seg button { min-height: 42px; border: 0; border-radius: 8px; background: transparent; color: var(--ink-sub); }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); background: var(--soft); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+.seg button { min-height: 42px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--ink-sub); }
 .seg button[aria-pressed='true'] { background: var(--surface); color: var(--mine); font-weight: 700; box-shadow: 0 0 0 1px var(--mine); }
 .condition { display: flex; align-items: center; gap: 8px; }
 .condition label { font-size: 13px; color: var(--ink-sub); white-space: nowrap; }

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 const css = readFileSync('src/presentation/global.css', 'utf8');
 const read = (part: string) => Object.fromEntries([...part.matchAll(/--([\w-]+):\s*(#[0-9a-f]{6})/g)].map((m) => [m[1]!, m[2]!]));
-const [lightCss, darkCss] = css.split('prefers-color-scheme: dark') as [string, string];
+const [lightCss, darkCss] = css.split("[data-theme='dark']") as [string, string];
 const light = read(lightCss);
 const dark = { ...light, ...read(darkCss) };
 

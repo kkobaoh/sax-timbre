@@ -1,6 +1,6 @@
-/* 色はここだけで決める（03 §3.1.1）。アイコンのクリーム・茶・青に合わせ、端末の明るい／暗い設定に従う */
+/* 色はここだけで決める（03 §3.1.1）。アイコンのクリーム・茶・青に合わせ、data-theme は public/theme.js が付ける */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --ground: #fde7c3;
   --surface: #fffdf9;
   --soft: #fdeed3;
@@ -26,24 +26,23 @@
   font-family: system-ui, 'Noto Sans JP', 'Noto Sans CJK JP', sans-serif;
   -webkit-text-size-adjust: 100%;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --ground: #17120b;
-    --surface: #221a10;
-    --soft: #2d2316;
-    --ink: #f8f1e6;
-    --ink-sub: #c4b59c;
-    --line: #4a3a24;
-    --mine: #f2bd6a;
-    --on-mine: #2a1a02;
-    --target: #8fb3ff;
-    --band: #26365c;
-    --ok: #7ddc9a;
-    --ok-soft: #173a26;
-    --off: #ffa08f;
-    --rec: #c92a2a;
-    --rec-line: #ff8d8d;
-  }
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --ground: #17120b;
+  --surface: #221a10;
+  --soft: #2d2316;
+  --ink: #f8f1e6;
+  --ink-sub: #c4b59c;
+  --line: #4a3a24;
+  --mine: #f2bd6a;
+  --on-mine: #2a1a02;
+  --target: #8fb3ff;
+  --band: #26365c;
+  --ok: #7ddc9a;
+  --ok-soft: #173a26;
+  --off: #ffa08f;
+  --rec: #c92a2a;
+  --rec-line: #ff8d8d;
 }
 *, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; min-height: 100dvh; }
