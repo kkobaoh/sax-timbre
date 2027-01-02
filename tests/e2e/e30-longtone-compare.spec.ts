@@ -31,6 +31,14 @@ test('E-30 前回→今回を並べ、つなげる・分ける・始めの音を
   await expect(values(page, '揺れ')).toHaveText([/^\d+\.\d → \d+\.\d$/, /^\d+\.\d → \d+\.\d$/]);
   for (const word of ['減っ', '増え', '良く', '悪く']) await expect(page.getByRole('main')).not.toContainText(word);
 
+  // 10音が1画面に並ぶ高さ（15 §15.1）：見出しと操作を除いた残りに、10行が入る
+  await page.setViewportSize({ width: 412, height: 732 });
+  const box = async (l: ReturnType<typeof resultRows>) => (await l.boundingBox())!;
+  const [first, second] = [await box(resultRows(page).nth(0)), await box(resultRows(page).nth(1))];
+  const bottom = await box(page.getByRole('button', { name: 'もう一度' }));
+  expect(first.y + (second.y - first.y) * 10).toBeLessThanOrEqual(bottom.y);
+  expect(second.height).toBeGreaterThanOrEqual(40);
+
   // 聴き比べ
   const row = (i: number) => resultRows(page).nth(i);
   await row(1).getByRole('button', { name: /ファ♯/ }).click();

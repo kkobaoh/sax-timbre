@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { closeSheet, openAndTurnOnMic, openDetail, openSheet, openTab } from '../support/app.ts';
+import { closeSheet, openAndTurnOnMic, openDetail, openSheet, openTab, overflowY } from '../support/app.ts';
 import { fakeMicLaunchOptions } from '../support/fakeMic.ts';
 
 /**
@@ -24,7 +24,7 @@ test('E-25 練習と分析を切り替え、録音の結果を見る', async ({ 
   // 1つの画面に、上からチューナー・メトロノーム・録音。スクロールせずに録音ボタンまで入る
   const tops = await Promise.all(['チューナー', 'メトロノーム', '録音'].map(async (n) => (await region(page, n).boundingBox())!.y));
   expect(tops).toEqual([...tops].sort((a, b) => a - b));
-  expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
+  expect(await overflowY(page)).toBeLessThanOrEqual(0);
   expect(await overflowX(page)).toBeLessThanOrEqual(0);
 
   // 設定から吹き方を登録して選ぶと、設定に戻る
@@ -58,6 +58,36 @@ test('E-25 練習と分析を切り替え、録音の結果を見る', async ({ 
   await expect(page.getByRole('button', { name: '録音を始める' })).toBeEnabled();
   await openTab(page, '分析');
   await expect(page.getByRole('list', { name: '保存した録音' }).getByRole('listitem')).toHaveCount(1);
+});
+
+/** スクロールせず、録音の枠のすぐ下が切り替えのボタンになる（下が空かない） */
+async function expectFits(page: Page, when: string) {
+  for (const [width, height] of [[320, 568], [360, 560], [360, 640], [360, 701], [360, 730], [412, 732], [412, 745], [412, 839], [412, 915], [500, 800]] as const) {
+    await page.setViewportSize({ width, height });
+    const at = `${when} ${width}×${height}`;
+    expect(await overflowY(page), `${at} 縦`).toBeLessThanOrEqual(0);
+    expect(await overflowX(page), `${at} 横`).toBeLessThanOrEqual(0);
+    const record = (await region(page, '録音').boundingBox())!;
+    const nav = (await page.getByRole('navigation', { name: '画面の切り替え' }).boundingBox())!;
+    const gap = nav.y - record.y - record.height;
+    expect(gap, `${at} 下の空き`).toBeGreaterThanOrEqual(0);
+    expect(gap, `${at} 下の空き`).toBeLessThanOrEqual(16);
+  }
+}
+
+test('E-25 画面の高さが違っても、スクロールせず下も空かない', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: '案内を閉じる' }).click();
+  const takes = page.getByRole('button', { name: '1音を3回' });
+  const longTone = page.getByRole('button', { name: 'ロングトーン', exact: true });
+  await expectFits(page, 'オフ・1音を3回');
+  await longTone.click();
+  await expectFits(page, 'オフ・ロングトーン');
+  await page.getByRole('button', { name: 'マイクをオンにする' }).click();
+  await expect(page.getByRole('button', { name: 'ロングトーンを始める' })).toBeEnabled();
+  await expectFits(page, 'オン・ロングトーン');
+  await takes.click();
+  await expectFits(page, 'オン・1音を3回');
 });
 
 test.describe('広い画面・暗い設定', () => {

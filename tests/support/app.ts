@@ -34,8 +34,17 @@ export async function openDetail(page: Page, timeout = 10_000): Promise<void> {
   await expect(page.getByRole('heading', { level: 1, name: '結果', exact: true })).toBeVisible();
 }
 
+/** 結果画面の中身を切り替える */
+export async function openResultView(page: Page, name: '高さ' | '音色' | '音量' | '情報'): Promise<void> {
+  await page.getByRole('group', { name: '見る内容' }).getByRole('button', { name }).click();
+}
+
+/** 縦のはみ出し（px） */
+export const overflowY = (page: Page) => page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+
 /** 結果画面の「録音の情報」の値 */
 export async function resultValue(page: Page, label: string): Promise<string> {
+  await openResultView(page, '情報');
   const row = page.getByRole('row', { name: new RegExp(`^${label}`) });
   return (await row.getByRole('cell').textContent())?.trim() ?? '';
 }

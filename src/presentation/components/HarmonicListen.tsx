@@ -22,6 +22,7 @@ export function HarmonicListen({ analysis, samples, sampleRate, onPlay, onStop }
   const take = takes.find((t) => t.takeIndex === takeIndex) ?? takes[0];
   const [levels, setLevels] = useState<number[]>(() => (take ? initialLevels(take) : []));
   const [playing, setPlaying] = useState<Kind | null>(null);
+  const [open, setOpen] = useState(false);
   const view = take ? listenView(take, levels) : null;
   if (!take || !view) return null;
 
@@ -52,7 +53,10 @@ export function HarmonicListen({ analysis, samples, sampleRate, onPlay, onStop }
 
   return (
     <section className={styles.panel} aria-labelledby="result-listen">
-      <h2 id="result-listen" className={styles.title}>倍音を変えて聴く</h2>
+      <h2 id="result-listen" className={styles.title}>
+        <button type="button" className={styles.foldButton} aria-expanded={open} onClick={() => setOpen(!open)}>倍音を変えて聴く</button>
+      </h2>
+      {open && <>
       <p className={styles.note}>倍音ごとの大きさを変えて、録音を加工した音（A）と、倍音だけから作った音（B）を聴けます。保存はしません。</p>
       {takes.length > 1 && (
         <div className={styles.field}>
@@ -94,6 +98,7 @@ export function HarmonicListen({ analysis, samples, sampleRate, onPlay, onStop }
         ))}
       </div>
       <p role="status" className={styles.note}>{playing ? `再生中：${KIND_LABEL[playing]}` : ''}</p>
+      </>}
     </section>
   );
 }

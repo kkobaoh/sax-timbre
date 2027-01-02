@@ -57,7 +57,7 @@ export function PracticeScreen(p: Props) {
             <div className={styles.tunerBody}><TunerReading hz={p.realtime.hz} a4Hz={prefs.referencePitchHz} /></div>
           </section>
         ) : (
-          <div className={styles.left}><MicGate state={state} onTurnOn={p.onTurnOn} onOpenAnalysis={p.onOpenAnalysis} /></div>
+          <div className={`${styles.left} ${styles.gateBox}`}><MicGate state={state} a4Hz={prefs.referencePitchHz} onTurnOn={p.onTurnOn} onOpenAnalysis={p.onOpenAnalysis} /></div>
         )}
         <MetronomePanel m={p.metronome} onOpenDetail={() => p.onOpenSheet('metronome')} />
         <RecordPanel {...p} />

@@ -5,7 +5,7 @@ import { analyzeRecording } from '../../src/domain/metrics/analyze.ts';
 import { DEFAULT_ANALYSIS, DEFAULT_SEGMENTATION } from '../../src/domain/model/params.ts';
 import { segmentAll } from '../../src/domain/segmentation/segmenter.ts';
 import { decodeWav16 } from '../../src/infrastructure/export/wav.ts';
-import { openAndTurnOnMic, openDetail, openTab, resultValue } from '../support/app.ts';
+import { openAndTurnOnMic, openDetail, openResultView, openTab, overflowY, resultValue } from '../support/app.ts';
 import { fakeMicLaunchOptions } from '../support/fakeMic.ts';
 
 /**
@@ -25,6 +25,7 @@ async function expected() {
 
 /** 指標の表の「平均 ± ばらつき」の平均 */
 async function metric(page: Page, label: string): Promise<number> {
+  await openResultView(page, /明るさ|息/.test(label) ? '音色' : /音量/.test(label) ? '音量' : '高さ');
   const text = await page.getByRole('table', { name: '指標の表' }).getByRole('row', { name: new RegExp(`^${label}`) }).getByRole('cell').textContent();
   const m = (text ?? '').replace('−', '-').match(/-?\d+(\.\d+)?/);
   if (!m) throw new Error(`読めません：${text}`);
@@ -53,6 +54,12 @@ test('E-05 ロングトーン3回で自動停止し、指標が既知の値に�
   await openDetail(page);
   await expect(page.getByText(/・3回$/)).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole('table', { name: '指標の表' })).toBeVisible();
+
+  // 「音色」のほかは、スクロールせずに操作のボタンまで入る
+  for (const v of ['音量', '情報', '高さ'] as const) {
+    await openResultView(page, v);
+    expect(await overflowY(page), v).toBeLessThanOrEqual(0);
+  }
 
   const brightness = await metric(page, '明るさ');
   expect(Math.abs(brightness - exp.brightness!.mean) / exp.brightness!.mean).toBeLessThanOrEqual(0.03);

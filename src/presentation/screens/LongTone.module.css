@@ -1,11 +1,16 @@
-.rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 14px; align-items: center; min-height: 48px; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; }
-.rowName { font-size: 14px; color: var(--ink-sub); }
-.rowName small { display: block; font-size: 12px; }
-.rowName strong { font-size: 20px; color: var(--ink); }
-.value { display: flex; flex-direction: column; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.value small { font-size: 11px; font-weight: 400; color: var(--ink-sub); }
-.detail { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; }
+/* 1音1行の表。10音が1画面に並ぶ高さにする（15 §15.1） */
+.table { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 0 12px; }
+.rows { list-style: none; margin: 0; padding: 0; }
+.rows li { border-top: 1px solid var(--line); }
+.head, .row { display: grid; grid-template-columns: minmax(0, 1fr) 84px 88px; gap: 8px; align-items: center; }
+.head { padding: 4px 0; font-size: 11px; color: var(--ink-sub); text-align: right; }
+.head > :first-child { text-align: left; white-space: nowrap; }
+.row { width: 100%; min-height: 41px; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; }
+.rowName { font-size: 13px; color: var(--ink-sub); white-space: nowrap; }
+.rowName strong { display: inline-block; min-width: 1.3em; font-size: 19px; color: var(--ink); }
+.rowName span { margin: 0 0 0 6px; }
+.value { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.detail { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding: 10px 0; }
 .detail input { width: 100%; min-height: 32px; margin: 0; accent-color: var(--target); }
 .steady { fill: var(--band); }
 .cut { stroke: var(--target); stroke-width: 2; vector-effect: non-scaling-stroke; }

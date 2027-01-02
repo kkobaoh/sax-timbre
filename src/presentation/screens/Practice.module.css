@@ -15,7 +15,7 @@
 .condition button { margin-left: auto; padding: 0; white-space: nowrap; font-size: 13px; }
 
 /* チューナー。大きさは --u で決める（箱の幅と高さの小さいほうに合わせる） */
-.tuner { container-type: size; flex: 1 1 200px; min-height: 190px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.tuner { container-type: size; flex: 1 1 100px; min-height: 100px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
 .tunerBody { --u: min(1cqw, 1.75cqh); height: 100%; padding: calc(2 * var(--u)) 14px; display: flex; flex-direction: column; justify-content: space-between; }
 .reading { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; white-space: nowrap; font-weight: 700; font-variant-numeric: tabular-nums; }
 .name { display: block; font-size: calc(27 * var(--u)); line-height: 1; }
@@ -30,6 +30,14 @@
 .scale i { position: absolute; bottom: 0; width: 3px; height: 40%; margin-left: -1.5px; background: var(--ink-sub); }
 .scale i.center { height: 100%; width: 4px; background: var(--ink); }
 .scale b { position: absolute; bottom: 0; width: max(12px, calc(4 * var(--u))); height: 75%; transform: translateX(-50%); border-radius: 4px 4px 0 0; background: var(--target); transition: left 80ms linear; }
+
+/* マイクがオフの時も同じ高さを使い、音を待つチューナーを薄く出す（低い画面では出さない） */
+.gateBox { flex: 1 0 auto; display: flex; flex-direction: column; }
+.gateBox > section { flex: 1; }
+.preview { container-type: size; flex: 1 1 0; min-height: 0; overflow: hidden; opacity: 0.45; }
+.preview .tunerBody { padding-inline: 0; }
+.preview .reading { font-weight: 300; }
+@container (max-height: 95px) { .preview .tunerBody { display: none; } }
 
 /* 録音中：約1m先から読む */
 .live { container-type: size; height: calc(100dvh - var(--nav-h)); background: var(--surface); overflow: hidden; }
@@ -102,10 +110,14 @@
   .bpm strong { font-size: 54px; }
   .toggle { grid-column: 1 / -1; }
 }
-@media (max-height: 700px) and (max-width: 679px) {
+@media (max-height: 740px) and (max-width: 679px) {
   .wait { padding-block: 8px; gap: 8px; }
   .wait section { padding-block: 7px; }
-  .wait .tuner { padding: 0; min-height: 136px; flex-basis: 136px; }
+  .wait .tuner { padding: 0; }
   .hint { display: none; }
+}
+/* とても低い画面では、オフの時の見出しと薄い表示も省く（名前は読み上げに残る） */
+@media (max-height: 600px) and (max-width: 679px) {
+  .gate h2, .preview { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .scale b { transition: none; } }

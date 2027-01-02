@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { decodeWav16 } from '../../src/infrastructure/export/wav.ts';
-import { openAndTurnOnMic, openDetail, resultValue } from '../support/app.ts';
+import { openAndTurnOnMic, openDetail, openResultView, resultValue } from '../support/app.ts';
 import { fakeMicLaunchOptions } from '../support/fakeMic.ts';
 import { cents, estimatePitch, loudestSection } from '../support/pitch.ts';
 
@@ -30,6 +30,7 @@ test('E-01 録音して停止し、WAVを書き出す', async ({ page }) => {
   expect(shownRate).toBeGreaterThan(8000);
   expect(await resultValue(page, '途切れ')).toBe('なし');
   expect(await resultValue(page, '音割れ')).toBe('なし');
+  await openResultView(page, '音量');
   await expect(page.getByRole('img', { name: '音量の時間変化のグラフ' })).toBeVisible();
 
   // 再生と停止

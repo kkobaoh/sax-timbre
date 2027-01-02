@@ -21,7 +21,7 @@ export function LongToneScreen({ longTone: l, player, onAgain }: Props & { onAga
 
 function StartSelect({ value, disabled, onChange }: { value: number; disabled?: boolean; onChange: (midi: number) => void }) {
   return (
-    <div className={panel.field}>
+    <div className={practice.condition}>
       <label htmlFor="lt-start">始めの音</label>
       <select id="lt-start" value={value} disabled={disabled} onChange={(e) => onChange(Number(e.target.value))}>
         {startOptions().map((o) => <option key={o.midi} value={o.midi}>{o.label}</option>)}
@@ -85,27 +85,28 @@ function Result({ longTone: l, player, onAgain }: Props & { onAgain: () => void 
         ) : (
           <>
             <StartSelect value={session.startMidi} disabled={l.editing} onChange={l.changeStart} />
-            <p className={panel.note}>数字は「前回 → 今回」（セント）。前回は、同じ音の1つ前の回の記録です。音をタップすると、聴き比べや、分け方の直しができます。</p>
+            <p className={panel.note}>音をタップすると、聴き比べと分け方の直しができます。</p>
+            <div className={styles.table}>
+            <div className={styles.head} aria-hidden="true"><span>前回→今回（セント）</span><span>高さのずれ</span><span>揺れ</span></div>
             <ol className={styles.rows} aria-label="音ごとの結果">
               {rows.map(({ breath, index, note, audioId }) => {
                 const prev = note.targetMidi === null ? undefined : previous.get(note.targetMidi);
                 const name = noteName(note.targetMidi);
                 const key = `${breath}-${note.start}`;
                 return (
-                  <li key={key} className={panel.panel}>
+                  <li key={key}>
                     <button type="button" className={styles.row} aria-expanded={openKey === key} onClick={() => { player.stop(); setOpenKey(openKey === key ? null : key); }}>
                       <span className={styles.rowName}>
                         <strong>{name.letter}</strong> {name.solfege}
                         {note.clipped && <span className={panel.badge}>音割れ</span>}
-                        {name.concert && <small>実音 {name.concert}</small>}
                       </span>
-                      <span className={styles.value}><small>高さのずれ</small><span aria-label="高さのずれ">{change(prev?.note.offsetCents ?? null, note.offsetCents)}</span></span>
-                      <span className={styles.value}><small>揺れ</small><span aria-label="揺れ">{change(prev?.note.sdCents ?? null, note.sdCents, 1)}</span></span>
+                      <span className={styles.value} aria-label="高さのずれ">{change(prev?.note.offsetCents ?? null, note.offsetCents)}</span>
+                      <span className={styles.value} aria-label="揺れ">{change(prev?.note.sdCents ?? null, note.sdCents, 1)}</span>
                     </button>
                     {openKey === key && (
                       <NoteDetail
                         key={`${key}-${note.end}`} note={note} fs={session.sampleRate} loadPitch={() => l.loadPitch(breath)} busy={l.editing}
-                        canMerge={index > 0} hasPrevious={prev !== undefined}
+                        concert={name.concert} canMerge={index > 0} hasPrevious={prev !== undefined}
                         onPlay={async (which) => {
                           const range = which === 'current' ? note : prev!.note;
                           const audio = await l.audioOf(which === 'current' ? audioId : prev!.audioId);
@@ -120,6 +121,7 @@ function Result({ longTone: l, player, onAgain }: Props & { onAgain: () => void 
                 );
               })}
             </ol>
+            </div>
           </>
         )}
         {rows.length > 0 && (
@@ -153,6 +155,7 @@ type DetailProps = {
   fs: number;
   loadPitch: () => Promise<Pitch | null>;
   busy: boolean;
+  concert: string;
   canMerge: boolean;
   hasPrevious: boolean;
   onPlay: (which: 'previous' | 'current') => Promise<void>;
@@ -164,7 +167,7 @@ type DetailProps = {
 const CHART = { w: 320, h: 80 };
 
 /** 聴き比べと、分け方の直し */
-function NoteDetail({ note, fs, loadPitch, busy, canMerge, hasPrevious, onPlay, onStop, onMerge, onSplit }: DetailProps) {
+function NoteDetail({ note, fs, loadPitch, busy, concert, canMerge, hasPrevious, onPlay, onStop, onMerge, onSplit }: DetailProps) {
   const [playing, setPlaying] = useState<'previous' | 'current' | null>(null);
   const [pitch, setPitch] = useState<Pitch | 'loading' | null>('loading');
   // 開いたときに1度だけ読む（直すと key が変わり、作り直される）
@@ -197,6 +200,7 @@ function NoteDetail({ note, fs, loadPitch, busy, canMerge, hasPrevious, onPlay, 
   const y = (v: number) => CHART.h / 2 - ((v - mid) / span) * CHART.h;
   return (
     <div className={styles.detail}>
+      <p className={panel.note}>{concert && `実音 ${concert}。`}前回は、同じ音の1つ前の回の記録です。</p>
       <div className={panel.actions}>
         {(['previous', 'current'] as const).map((w) => playing === w
           ? <button key={w} type="button" className={panel.primary} onClick={onStop}>止める</button>

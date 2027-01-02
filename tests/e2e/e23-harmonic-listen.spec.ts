@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openAndTurnOnMic, openDetail } from '../support/app.ts';
+import { openAndTurnOnMic, openDetail, openResultView } from '../support/app.ts';
 import { fakeMicLaunchOptions } from '../support/fakeMic.ts';
 
 /**
@@ -15,8 +15,10 @@ test('E-23 倍音を変えて、録音の加工（A）と合成（B）を聴け�
   await page.getByRole('button', { name: '録音を始める' }).click();
   await openDetail(page, 45_000);
 
+  await openResultView(page, '音色');
   const section = page.getByRole('region', { name: '倍音を変えて聴く' });
   await expect(section).toBeVisible({ timeout: 15_000 });
+  await section.getByRole('button', { name: '倍音を変えて聴く' }).click();
   await expect(section.getByLabel('元にするテイク')).toHaveValue('0');
   const sliders = section.getByRole('list', { name: '倍音の大きさ' }).getByRole('slider');
   await expect(sliders).toHaveCount(15);
@@ -35,6 +37,11 @@ test('E-23 倍音を変えて、録音の加工（A）と合成（B）を聴け�
   await section.getByLabel('第10倍音').fill('-5');
   await expect(section.getByText(/^元 −\d+ dB$/)).toHaveCount(1);
   expect((await values()).edited).toBeGreaterThan(start.original);
+  // 別の中身を見て戻っても、変えた値が残る
+  await openResultView(page, '高さ');
+  await expect(section).toBeHidden();
+  await openResultView(page, '音色');
+  await expect(section.getByLabel('第10倍音')).toHaveValue('-5');
 
   // 加工した録音（A）：再生中は「止める」になり、止められる
   await section.getByRole('button', { name: '加工した録音（A）' }).click();
